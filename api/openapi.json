@@ -1,0 +1,198 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "yet-another-EOS API",
+    "version": "0.1.0",
+    "description": "Phase 1 contract (hand-written, contract-first): health, sign-in and the current user. From Phase 1.5 this file is exported from the FastAPI app and the web types are generated from it."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "tags": ["meta"],
+        "summary": "Liveness and the app clock",
+        "responses": {
+          "200": {
+            "description": "API and database are up",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}
+          },
+          "503": {
+            "description": "Database unreachable",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/auth/users": {
+      "get": {
+        "operationId": "listLoginUsers",
+        "tags": ["auth"],
+        "summary": "Seeded users for the sign-in switcher (public)",
+        "responses": {
+          "200": {
+            "description": "Every user, ordered admins first, then team members, then observers, then by name",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/LoginUser"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "tags": ["auth"],
+        "summary": "Sign in as a seeded user; sets the httpOnly `eos_session` cookie",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LoginRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "headers": {"Set-Cookie": {"description": "eos_session=<signed>; HttpOnly; SameSite=Lax; Path=/", "schema": {"type": "string"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Me"}}}
+          },
+          "404": {
+            "description": "Unknown user",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          },
+          "422": {
+            "description": "Invalid body",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": ["auth"],
+        "summary": "Clear the session cookie",
+        "responses": {"204": {"description": "Signed out"}}
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "getMe",
+        "tags": ["auth"],
+        "summary": "The signed-in user and the teams they can open",
+        "responses": {
+          "200": {
+            "description": "Current user",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Me"}}}
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Role": {
+        "type": "string",
+        "enum": ["admin", "team_member", "observer"],
+        "title": "Role"
+      },
+      "TeamRef": {
+        "type": "object",
+        "title": "TeamRef",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"type": "string", "examples": ["team_lead"]},
+          "name": {"type": "string", "examples": ["Leadership"]}
+        }
+      },
+      "CompanyRef": {
+        "type": "object",
+        "title": "CompanyRef",
+        "required": ["id", "name", "timezone"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "timezone": {"type": "string", "description": "IANA time zone, e.g. America/Chicago"}
+        }
+      },
+      "UserSummary": {
+        "type": "object",
+        "title": "UserSummary",
+        "required": ["id", "name", "email", "role"],
+        "properties": {
+          "id": {"type": "string", "examples": ["u2"]},
+          "name": {"type": "string"},
+          "email": {"type": "string"},
+          "role": {"$ref": "#/components/schemas/Role"}
+        }
+      },
+      "LoginUser": {
+        "type": "object",
+        "title": "LoginUser",
+        "required": ["id", "name", "role", "teams"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "role": {"$ref": "#/components/schemas/Role"},
+          "teams": {
+            "type": "array",
+            "description": "Seeded memberships, ordered by team name",
+            "items": {"$ref": "#/components/schemas/TeamRef"}
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "title": "LoginRequest",
+        "required": ["user_id"],
+        "additionalProperties": false,
+        "properties": {"user_id": {"type": "string", "minLength": 1, "maxLength": 64}}
+      },
+      "Me": {
+        "type": "object",
+        "title": "Me",
+        "required": ["user", "company", "teams"],
+        "properties": {
+          "user": {"$ref": "#/components/schemas/UserSummary"},
+          "company": {"$ref": "#/components/schemas/CompanyRef"},
+          "teams": {
+            "type": "array",
+            "description": "Teams the user can open, ordered by name. Admins get every team.",
+            "items": {"$ref": "#/components/schemas/TeamRef"}
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "title": "Health",
+        "required": ["status", "now"],
+        "properties": {
+          "status": {"type": "string", "const": "ok"},
+          "now": {"type": "string", "format": "date-time", "description": "The app clock (UTC)"}
+        }
+      },
+      "ErrorBody": {
+        "type": "object",
+        "title": "ErrorBody",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Machine-readable: unauthenticated | forbidden | not_found | conflict | precondition_failed | validation_error | unavailable"
+          },
+          "message": {"type": "string"},
+          "details": {"description": "Optional structured details (e.g. validation errors)"}
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "title": "ErrorResponse",
+        "required": ["error"],
+        "properties": {"error": {"$ref": "#/components/schemas/ErrorBody"}}
+      }
+    }
+  }
+}
