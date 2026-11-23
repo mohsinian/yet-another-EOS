@@ -150,6 +150,25 @@ JSON snake_case, timestamps ISO-8601 UTC with `Z`, dates `YYYY-MM-DD`, numbers a
 
 ## 3. Frontend design
 
+**Who decides:** UI and library decisions are made here and in the specs, never by workers. Phase 3 and 4 specs include ASCII wireframes, every state (loading, empty, error, read-only) and the interaction rules from `emil-design-eng`; you approve the wireframes before a worker builds them.
+
+**Library picks**, checked against `pick-ui-library` (Emil Kowalski's curated list):
+| Need | Pick | On the curated list? |
+|---|---|---|
+| Accessible primitives (dialog, menu, select, popover) | **Base UI**, via shadcn's `base-nova` preset | ✓ |
+| Toasts | **Sonner** | ✓ |
+| Conditional classes / component variants | **clsx + tailwind-merge** (shadcn's `cn`) / **cva** | ✓ |
+| Motion | Plain CSS transitions; **motion** only if we need enter/exit or layout animation | ✓ |
+| Animated numbers (completion %, live rating average) | **NumberFlow**, optional in Phase 4, never on the ticking timer (high-frequency surface) | ✓ |
+| Shared client state | React state; **zustand** only if state must be shared across distant components (e.g. live-connection status) | ✓ |
+| Theme switching | none (light only), so no next-themes | ✓ |
+| Server state, caching, refetch on events | **TanStack Query** | ✗, own pick (list doesn't cover it) |
+| Forms and validation | **react-hook-form + zod** | ✗, own pick |
+| Typed API client | **openapi-typescript + openapi-fetch** | ✗, own pick |
+| Icons | **lucide** (shadcn default) | ✗, own pick |
+
+Not needed: cmdk, Vaul, input-otp, charts, dnd kit, Virtuoso (lists are tiny).
+
 - Routes: `/login` · `/teams/[teamId]` (Team page) · `/teams/[teamId]/meeting` (active meeting) · `/teams/[teamId]/meetings/[meetingId]` (summary). `src/proxy.ts` (Next 16's middleware) redirects to `/login` when there is no session cookie. Real authorization is server-side.
 - Shell: header with team switcher (my teams; all for admins), user menu "Switch user", a live "Meeting in progress → Join" banner.
 - Shared sections (built once, reused in the meeting): `ScorecardSection` (sticky measurable column; 13 week columns oldest→newest; last closed week highlighted; cell = value + status icon and colour, not colour alone; click to edit, Enter saves, Esc cancels; optimistic update; off-track cell menu "Make it an Issue" or "Open Issue i5"), `IssuesSection` (Open/Solved tabs; priority select; New Issue dialog; Solve dialog with required note; Add To-Do dialog with owner select and "due Nov 18" preview), `TodosSection` (checkbox done/undo, overdue badge, due date, owner, done time, source issue chip; header shows "Last week 9/10 · 90 % ✓ target 90 %"), `RocksSection` (accordion; status badge; progress bar; milestones with due/done).
