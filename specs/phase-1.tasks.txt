@@ -1,0 +1,3 @@
+# glm-fleet task list for Phase 1 (paths are relative to this file)
+backend-foundation: @phase-1a-backend-foundation.md
+web-foundation: @phase-1b-web-foundation.md
