@@ -157,7 +157,7 @@ JSON snake_case, timestamps ISO-8601 UTC with `Z`, dates `YYYY-MM-DD`, numbers a
 |---|---|---|
 | Accessible primitives (dialog, menu, select, popover) | **Base UI**, via shadcn's `base-nova` preset | ✓ |
 | Toasts | **Sonner** | ✓ |
-| Conditional classes / component variants | **clsx + tailwind-merge** (shadcn's `cn`) / **cva** | ✓ |
+| Conditional classes / component variants | shadcn's **`cn`** package (shadcn 4.x default; a drop-in for clsx + tailwind-merge) / **cva** | ✓ (clsx-equivalent, kept per the skill's "don't churn an installed equivalent") |
 | Motion | Plain CSS transitions; **motion** only if we need enter/exit or layout animation | ✓ |
 | Animated numbers (completion %, live rating average) | **NumberFlow**, optional in Phase 4, never on the ticking timer (high-frequency surface) | ✓ |
 | Shared client state | React state; **zustand** only if state must be shared across distant components (e.g. live-connection status) | ✓ |
