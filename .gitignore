@@ -1,0 +1,42 @@
+# Assessment materials (brief and starter files stay private; seed lives in api/seed/)
+challenge-resources/
+*:Zone.Identifier
+
+# Personal study notes for interview prep
+notes/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Env and local tooling
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Duplicate skill installs made by `npx skills` (the committed copy Claude Code reads is .claude/skills)
+.agents/
+.zcode/
