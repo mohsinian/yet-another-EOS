@@ -4,10 +4,9 @@
 
 /*
   Light theme only.
-  This app never sets a `.dark` class, so the `dark:` utilities that ship in the
-  generated shadcn components never apply. Keep this line: without it Tailwind
-  falls back to the OS `prefers-color-scheme: dark` media query and would
-  restyle those components for people whose system uses dark mode.
+  There are no `dark:` utilities and no `.dark` class. Keep this line anyway:
+  without it Tailwind would fall back to the OS `prefers-color-scheme: dark`
+  media query for any stray `dark:` class.
 */
 @custom-variant dark (&:is(.dark *));
 
