@@ -27,7 +27,8 @@ export function AppHeader({ teamId }: AppHeaderProps) {
       >
         yet-another-EOS
       </Link>
-      <Separator orientation="vertical" className="h-4" />
+      {/* self-center: with a fixed height, the default self-stretch pins it to the top */}
+      <Separator orientation="vertical" className="h-4 data-vertical:self-center" />
       {me.isSuccess ? (
         <TeamSwitcher teams={me.data.teams} currentTeamId={teamId} />
       ) : (
