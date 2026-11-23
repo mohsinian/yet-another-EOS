@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.models import AppClock, Base
+from app.services.meeting_summary import freeze_missing_summaries
 
 Role = Literal["admin", "team_member", "observer"]
 GoalType = Literal["at_least", "at_most", "between", "exactly"]
@@ -250,6 +251,9 @@ async def apply_seed(
             ),
             {"pattern": f"^{prefix}[0-9]+$"},
         )
+    # Seeded meetings have already ended: store their summaries the same way a live meeting
+    # does when it ends, so later edits can't change them.
+    await freeze_missing_summaries(session)
     return inserted
 
 
@@ -341,7 +345,7 @@ def _rows(seed: SeedData) -> dict[str, list[dict[str, Any]]]:
             for t in seed.todos
         ],
         "meetings": [
-            # A seeded meeting is already over: summary is filled in by the app later.
+            # A seeded meeting is already over: apply_seed freezes its summary after loading.
             {
                 "id": m.id,
                 "team_id": m.team_id,
