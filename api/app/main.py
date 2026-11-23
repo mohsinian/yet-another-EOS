@@ -9,6 +9,7 @@ from app.api.router import api_router
 from app.clock import Clock, FixedClock, load_anchored_clock
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
+from app.errors import register_error_handlers
 
 
 def create_app(settings: Settings | None = None, *, clock: Clock | None = None) -> FastAPI:
@@ -37,6 +38,7 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
     )
+    register_error_handlers(app)
     app.include_router(api_router)
     return app
 

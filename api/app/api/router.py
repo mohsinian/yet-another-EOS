@@ -1,8 +1,14 @@
-"""The /api router: every route group is included here, in one plain list."""
+"""The /api router: every route group is included here, in one plain list.
 
-from fastapi import APIRouter
+`require_json_body` runs before every route: a mutation that carries a body must send JSON.
+"""
 
-from app.api.routes import health
+from fastapi import APIRouter, Depends
 
-api_router = APIRouter(prefix="/api")
+from app.api.routes import auth, health, teams
+from app.deps import require_json_body
+
+api_router = APIRouter(prefix="/api", dependencies=[Depends(require_json_body)])
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(teams.router)
