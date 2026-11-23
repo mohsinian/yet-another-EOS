@@ -2,38 +2,60 @@
   "openapi": "3.1.0",
   "info": {
     "title": "yet-another-EOS API",
-    "version": "0.1.0",
-    "description": "Phase 1 contract (hand-written, contract-first): health, sign-in and the current user. From Phase 1.5 this file is exported from the FastAPI app and the web types are generated from it."
+    "version": "0.1.0"
   },
   "paths": {
     "/api/health": {
       "get": {
-        "operationId": "health",
-        "tags": ["meta"],
-        "summary": "Liveness and the app clock",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Health",
+        "description": "Liveness and the app clock",
+        "operationId": "health_api_health_get",
         "responses": {
           "200": {
-            "description": "API and database are up",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
           },
           "503": {
             "description": "Database unreachable",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/auth/users": {
       "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Seeded users for the sign-in switcher",
         "operationId": "listLoginUsers",
-        "tags": ["auth"],
-        "summary": "Seeded users for the sign-in switcher (public)",
         "responses": {
           "200": {
-            "description": "Every user, ordered admins first, then team members, then observers, then by name",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/LoginUser"}}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LoginUser"
+                  },
+                  "type": "array",
+                  "title": "Response Listloginusers"
+                }
               }
             }
           }
@@ -42,51 +64,170 @@
     },
     "/api/auth/login": {
       "post": {
-        "operationId": "login",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "summary": "Sign in as a seeded user; sets the httpOnly `eos_session` cookie",
+        "operationId": "login",
         "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LoginRequest"}}}
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
         },
         "responses": {
           "200": {
-            "description": "Signed in",
-            "headers": {"Set-Cookie": {"description": "eos_session=<signed>; HttpOnly; SameSite=Lax; Path=/", "schema": {"type": "string"}}},
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Me"}}}
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
           },
           "404": {
-            "description": "Unknown user",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
-            "description": "Invalid body",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
     },
     "/api/auth/logout": {
       "post": {
-        "operationId": "logout",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "summary": "Clear the session cookie",
-        "responses": {"204": {"description": "Signed out"}}
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
       }
     },
     "/api/me": {
       "get": {
-        "operationId": "getMe",
-        "tags": ["auth"],
+        "tags": [
+          "auth"
+        ],
         "summary": "The signed-in user and the teams they can open",
+        "operationId": "getMe",
         "responses": {
           "200": {
-            "description": "Current user",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Me"}}}
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Not signed in",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams/{team_id}": {
+      "get": {
+        "tags": [
+          "teams"
+        ],
+        "summary": "Team, members, who can own items, and the company-time calendar",
+        "operationId": "getTeam",
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -94,104 +235,405 @@
   },
   "components": {
     "schemas": {
-      "Role": {
-        "type": "string",
-        "enum": ["admin", "team_member", "observer"],
-        "title": "Role"
-      },
-      "TeamRef": {
-        "type": "object",
-        "title": "TeamRef",
-        "required": ["id", "name"],
-        "properties": {
-          "id": {"type": "string", "examples": ["team_lead"]},
-          "name": {"type": "string", "examples": ["Leadership"]}
-        }
-      },
       "CompanyRef": {
-        "type": "object",
-        "title": "CompanyRef",
-        "required": ["id", "name", "timezone"],
         "properties": {
-          "id": {"type": "string"},
-          "name": {"type": "string"},
-          "timezone": {"type": "string", "description": "IANA time zone, e.g. America/Chicago"}
-        }
-      },
-      "UserSummary": {
-        "type": "object",
-        "title": "UserSummary",
-        "required": ["id", "name", "email", "role"],
-        "properties": {
-          "id": {"type": "string", "examples": ["u2"]},
-          "name": {"type": "string"},
-          "email": {"type": "string"},
-          "role": {"$ref": "#/components/schemas/Role"}
-        }
-      },
-      "LoginUser": {
-        "type": "object",
-        "title": "LoginUser",
-        "required": ["id", "name", "role", "teams"],
-        "properties": {
-          "id": {"type": "string"},
-          "name": {"type": "string"},
-          "role": {"$ref": "#/components/schemas/Role"},
-          "teams": {
-            "type": "array",
-            "description": "Seeded memberships, ordered by team name",
-            "items": {"$ref": "#/components/schemas/TeamRef"}
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
           }
-        }
-      },
-      "LoginRequest": {
+        },
         "type": "object",
-        "title": "LoginRequest",
-        "required": ["user_id"],
-        "additionalProperties": false,
-        "properties": {"user_id": {"type": "string", "minLength": 1, "maxLength": 64}}
-      },
-      "Me": {
-        "type": "object",
-        "title": "Me",
-        "required": ["user", "company", "teams"],
-        "properties": {
-          "user": {"$ref": "#/components/schemas/UserSummary"},
-          "company": {"$ref": "#/components/schemas/CompanyRef"},
-          "teams": {
-            "type": "array",
-            "description": "Teams the user can open, ordered by name. Admins get every team.",
-            "items": {"$ref": "#/components/schemas/TeamRef"}
-          }
-        }
-      },
-      "Health": {
-        "type": "object",
-        "title": "Health",
-        "required": ["status", "now"],
-        "properties": {
-          "status": {"type": "string", "const": "ok"},
-          "now": {"type": "string", "format": "date-time", "description": "The app clock (UTC)"}
-        }
+        "required": [
+          "id",
+          "name",
+          "timezone"
+        ],
+        "title": "CompanyRef"
       },
       "ErrorBody": {
-        "type": "object",
-        "title": "ErrorBody",
-        "required": ["code", "message"],
         "properties": {
           "code": {
             "type": "string",
-            "description": "Machine-readable: unauthenticated | forbidden | not_found | conflict | precondition_failed | validation_error | unavailable"
+            "title": "Code"
           },
-          "message": {"type": "string"},
-          "details": {"description": "Optional structured details (e.g. validation errors)"}
-        }
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
       },
       "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
         "type": "object",
-        "title": "ErrorResponse",
-        "required": ["error"],
-        "properties": {"error": {"$ref": "#/components/schemas/ErrorBody"}}
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Now"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "now"
+        ],
+        "title": "Health"
+      },
+      "LoginRequest": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "LoginRequest"
+      },
+      "LoginUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamRef"
+            },
+            "type": "array",
+            "title": "Teams"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "teams"
+        ],
+        "title": "LoginUser"
+      },
+      "Me": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "company": {
+            "$ref": "#/components/schemas/CompanyRef"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamRef"
+            },
+            "type": "array",
+            "title": "Teams",
+            "description": "Teams the user can open, by name. Admins get all."
+          }
+        },
+        "type": "object",
+        "required": [
+          "user",
+          "company",
+          "teams"
+        ],
+        "title": "Me"
+      },
+      "Member": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "title": "Member"
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "team_member",
+          "observer"
+        ],
+        "title": "Role"
+      },
+      "TeamDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "company": {
+            "$ref": "#/components/schemas/CompanyRef"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array",
+            "title": "Members",
+            "description": "Seeded members of the team, by name"
+          },
+          "owner_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array",
+            "title": "Owner Candidates",
+            "description": "Who can own To-Dos here: the team's admins and team members, plus every admin in the company (admins count as members of every team). By name."
+          },
+          "viewer": {
+            "$ref": "#/components/schemas/Viewer"
+          },
+          "context": {
+            "$ref": "#/components/schemas/TimeContextOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "company",
+          "members",
+          "owner_candidates",
+          "viewer",
+          "context"
+        ],
+        "title": "TeamDetail"
+      },
+      "TeamRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TeamRef"
+      },
+      "TimeContextOut": {
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Now"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "current_week": {
+            "type": "string",
+            "format": "date",
+            "title": "Current Week",
+            "description": "Monday of the current week (company time)"
+          },
+          "last_closed_week": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Closed Week",
+            "description": "Monday of the full week before the current one"
+          },
+          "current_quarter": {
+            "type": "string",
+            "title": "Current Quarter",
+            "examples": [
+              "2026-Q4"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "now",
+          "timezone",
+          "today",
+          "current_week",
+          "last_closed_week",
+          "current_quarter"
+        ],
+        "title": "TimeContextOut",
+        "description": "Server-computed calendar facts, so the browser never does week math."
+      },
+      "UserSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role"
+        ],
+        "title": "UserSummary"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Viewer": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "can_write": {
+            "type": "boolean",
+            "title": "Can Write"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "can_write"
+        ],
+        "title": "Viewer"
       }
     }
   }

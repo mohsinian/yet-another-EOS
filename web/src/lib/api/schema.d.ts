@@ -11,8 +11,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Liveness and the app clock */
-        get: operations["health"];
+        /**
+         * Health
+         * @description Liveness and the app clock
+         */
+        get: operations["health_api_health_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28,7 +31,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Seeded users for the sign-in switcher (public) */
+        /** Seeded users for the sign-in switcher */
         get: operations["listLoginUsers"];
         put?: never;
         post?: never;
@@ -89,77 +92,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team, members, who can own items, and the company-time calendar */
+        get: operations["getTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * Role
-         * @enum {string}
-         */
-        Role: "admin" | "team_member" | "observer";
-        /** TeamRef */
-        TeamRef: {
-            /** @example team_lead */
-            id: string;
-            /** @example Leadership */
-            name: string;
-        };
         /** CompanyRef */
         CompanyRef: {
+            /** Id */
             id: string;
+            /** Name */
             name: string;
-            /** @description IANA time zone, e.g. America/Chicago */
+            /** Timezone */
             timezone: string;
         };
-        /** UserSummary */
-        UserSummary: {
-            /** @example u2 */
-            id: string;
-            name: string;
-            email: string;
-            role: components["schemas"]["Role"];
+        /** ErrorBody */
+        ErrorBody: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Details */
+            details?: unknown | null;
         };
-        /** LoginUser */
-        LoginUser: {
-            id: string;
-            name: string;
-            role: components["schemas"]["Role"];
-            /** @description Seeded memberships, ordered by team name */
-            teams: components["schemas"]["TeamRef"][];
+        /** ErrorResponse */
+        ErrorResponse: {
+            error: components["schemas"]["ErrorBody"];
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Health */
+        Health: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ok";
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
         };
         /** LoginRequest */
         LoginRequest: {
+            /** User Id */
             user_id: string;
+        };
+        /** LoginUser */
+        LoginUser: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"];
+            /** Teams */
+            teams: components["schemas"]["TeamRef"][];
         };
         /** Me */
         Me: {
             user: components["schemas"]["UserSummary"];
             company: components["schemas"]["CompanyRef"];
-            /** @description Teams the user can open, ordered by name. Admins get every team. */
+            /**
+             * Teams
+             * @description Teams the user can open, by name. Admins get all.
+             */
             teams: components["schemas"]["TeamRef"][];
         };
-        /** Health */
-        Health: {
-            /** @constant */
-            status: "ok";
+        /** Member */
+        Member: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"];
+        };
+        /**
+         * Role
+         * @enum {string}
+         */
+        Role: "admin" | "team_member" | "observer";
+        /** TeamDetail */
+        TeamDetail: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            company: components["schemas"]["CompanyRef"];
             /**
+             * Members
+             * @description Seeded members of the team, by name
+             */
+            members: components["schemas"]["Member"][];
+            /**
+             * Owner Candidates
+             * @description Who can own To-Dos here: the team's admins and team members, plus every admin in the company (admins count as members of every team). By name.
+             */
+            owner_candidates: components["schemas"]["Member"][];
+            viewer: components["schemas"]["Viewer"];
+            context: components["schemas"]["TimeContextOut"];
+        };
+        /** TeamRef */
+        TeamRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TimeContextOut
+         * @description Server-computed calendar facts, so the browser never does week math.
+         */
+        TimeContextOut: {
+            /**
+             * Now
              * Format: date-time
-             * @description The app clock (UTC)
              */
             now: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
+            /**
+             * Current Week
+             * Format: date
+             * @description Monday of the current week (company time)
+             */
+            current_week: string;
+            /**
+             * Last Closed Week
+             * Format: date
+             * @description Monday of the full week before the current one
+             */
+            last_closed_week: string;
+            /**
+             * Current Quarter
+             * @example 2026-Q4
+             */
+            current_quarter: string;
         };
-        /** ErrorBody */
-        ErrorBody: {
-            /** @description Machine-readable: unauthenticated | forbidden | not_found | conflict | precondition_failed | validation_error | unavailable */
-            code: string;
-            message: string;
-            /** @description Optional structured details (e.g. validation errors) */
-            details?: unknown;
+        /** UserSummary */
+        UserSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            role: components["schemas"]["Role"];
         };
-        /** ErrorResponse */
-        ErrorResponse: {
-            error: components["schemas"]["ErrorBody"];
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** Viewer */
+        Viewer: {
+            /** Id */
+            id: string;
+            role: components["schemas"]["Role"];
+            /** Can Write */
+            can_write: boolean;
         };
     };
     responses: never;
@@ -170,7 +293,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    health: {
+    health_api_health_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -179,7 +302,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description API and database are up */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -208,7 +331,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every user, ordered admins first, then team members, then observers, then by name */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -232,18 +355,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Signed in */
+            /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description eos_session=<signed>; HttpOnly; SameSite=Lax; Path=/ */
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
             };
-            /** @description Unknown user */
+            /** @description Not Found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -252,7 +373,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Invalid body */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -272,7 +393,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Signed out */
+            /** @description Successful Response */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -290,7 +411,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current user */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -299,13 +420,71 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
-            /** @description Not signed in */
+            /** @description Unauthorized */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
