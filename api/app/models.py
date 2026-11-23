@@ -203,7 +203,9 @@ class Meeting(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     current_section: Mapped[str] = mapped_column(Text)
     section_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # none_as_null: Python None is stored as SQL NULL. By default SQLAlchemy stores it as the
+    # JSON value `null`, which `summary IS NULL` (and the "only when ended" CHECK) would miss.
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class MeetingAttendee(Base):
