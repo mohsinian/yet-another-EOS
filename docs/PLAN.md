@@ -188,21 +188,23 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 - **0.3 ME**: create GitHub repo `mohsinian/yet-another-EOS` **private** for now (public at submission), push.
 - Done when: clean tree, first commit pushed.
 
-### Phase 1: Foundations  *(1.1 runs in parallel with 1.2)*
-- **1.1 GLM (glm-fleet, single task, own worktree): Backend foundation.** `api/` uv project; `config.py` (APP_NOW default, DATABASE_URL, SESSION_SECRET, APP_CLOCK=anchored|fixed); `clock.py` per §2.3; `db.py` async engine/session; `models.py` exactly per §2.5; Alembic `0001` (checks, partial uniques, composite FKs, owner trigger, id sequences); `seed.py` (`python -m app.seed` upserts by id with DO NOTHING, `--reset` truncates and reloads, sets sequences, freezes seeded meeting summaries via a hook I provide); `docker-entrypoint.sh` (migrate, then exec); `Dockerfile`; `compose.yaml` (db + api); `Makefile` (up, down, migrate, seed, reset, test-local); pytest infra (create test DB, migrate once, TRUNCATE + reseed fixture, `FixedClock` override); DB integrity tests (§4).
-  - Out of scope: domain/, routes beyond `/api/health`, web.
-  - Done when: `make test-local` green on WSL Postgres; migrate on empty DB; seed twice gives identical counts; `--reset` restores modified rows; every integrity case rejected.
-- **1.2 ME (in parallel): Domain core.** `domain/timeutil.py`, `domain/rules.py`, `domain/report.py` (pure, operating on dataclasses), unit tests with boundary cases for every rule, and `tests/golden/rules_report_2026-11-11.json` from Appendix A. Plus an in-memory seed.json → dataclasses loader so the golden test runs without a DB.
-  - Done when: unit and golden tests pass.
-- **1.3 ME: Integrate.** Review and merge 1.1; DB loaders → domain; `cli.py rules-report` (fresh seed in a rolled-back transaction); golden test against the DB; generate and commit `rules_report.json`. *(D3 done early.)*
-- **1.4 ME: Auth and authorization core.** Session cookie, `/api/auth/*`, `/api/me`, `current_user`/`team_reader`/`team_writer`, error envelope and handlers, JSON-only mutation guard, router skeleton (stub modules for 2.1/2.2 so the fleet doesn't collide), tests for 401/403/404 paths.
+### Phase 1: Foundations and the full Docker stack  *(1.1 and 1.2 run in parallel via glm-fleet while I do 1.3)*
+- **1.0 ME: Shared ground, committed before the fleet starts.** `compose.yaml` (project `yet-another-eos`: `db`, `api`, `web`, `edge`), `Caddyfile`, `Makefile`, `.env.example`. The auth/health **API contract** `api/openapi.json`, hand-written and contract-first, so the web worker can generate types before the backend exists. Package skeleton (`api/app/__init__.py`, `api/app/domain/__init__.py`). Specs `specs/phase-1a-backend-foundation.md` and `specs/phase-1b-web-foundation.md`. Start the `db` container (published on `127.0.0.1:5433`) for workers' tests.
+- **1.1 GLM `backend-foundation`.** `api/` uv project; `config.py`; `clock.py` per §2.3; `db.py`; `models.py` per §2.5; Alembic `0001` (checks, partial uniques, composite FKs, ownership triggers, id sequences); `seed.py` (`python -m app.seed` inserts missing rows by id, `--reset` truncates and reloads, sets sequences); `/api/health`; multi-stage `Dockerfile` (`runtime` and `test` targets, non-root); `docker-entrypoint.sh` (migrate + seed, logs to stderr, then exec); pytest infra (per-worktree test DB, migrate once, TRUNCATE + reseed per test, `FixedClock` override); DB integrity, seed and clock tests.
+  - Out of scope: `app/domain/`, auth, every route except health, `web/`, compose, Makefile.
+- **1.2 GLM `web-foundation`.** Next 16 scaffold in `web/` (TS strict, Tailwind 4, shadcn init plus the component set later phases need), design tokens per D11, QueryClient + Sonner providers, `npm run gen:api` (openapi-typescript from `api/openapi.json`), typed openapi-fetch client with the error envelope, `/login` user switcher, `src/proxy.ts`, app shell (team switcher, user menu), `/teams/[teamId]` placeholder, dev-only rewrites, `Dockerfile` (standalone output, non-root).
+  - Out of scope: `api/`, compose, Caddyfile, real team sections.
+- **1.3 ME (in parallel): Domain core.** `domain/timeutil.py`, `domain/rules.py`, `domain/report.py` (pure, operating on dataclasses), unit tests with boundary cases for every rule, and `tests/golden/rules_report_2026-11-11.json` from Appendix A, checked by an in-memory seed loader so the test needs no DB.
+- **1.4 ME: Integrate the backend.** Review and merge 1.1; DB loaders → domain; the seed freezes mt1/mt2 summaries; `cli.py rules-report` (fresh seed in a rolled-back transaction); golden test against the DB; generate and commit `rules_report.json` (deliverable D3 done).
+- **1.5 ME: Auth core.** Implement the contract: session cookie, `/api/auth/*`, `/api/me`, `current_user`/`team_reader`/`team_writer`, error envelope and handlers, JSON-only mutation guard, router stubs so the Phase 2 fleet doesn't collide, tests for 401/403/404 paths. Then export the real `openapi.json` and regenerate the web types.
+- **1.6 ME: Stack check.** Review and merge 1.2. `docker compose up --build` → all four containers healthy → `http://localhost:8080` → log in as an admin, a member and an observer → team switcher works → `/api/docs` loads.
+- **Done when:** `rules_report.json` equals Appendix A; API tests green; web lint/typecheck/build green; `docker compose up` brings all four containers up healthy and login works end-to-end.
 
-### Phase 2: API and web foundation  *(glm-fleet, 3 parallel tasks with disjoint files)*
+### Phase 2: Team-data and meeting APIs  *(glm-fleet, 2 parallel tasks with disjoint files)*
 - **2.1 GLM: Team data API.** Routes and services for team detail, scorecard, scores PUT (version bump; If-Match support), Make it an Issue (§2.6), issues list/create/patch/solve, add To-Do from Issue, todos list/patch, completion, rocks; `pg_notify` invalidations inside transactions; schemas; tests (authz matrix, observer write, cross-team, 20-way concurrency, validation, Make-it-an-Issue on on-track or pending → 422, existing `i5` returned for m1/Nov 2).
 - **2.2 GLM: Meetings and real time.** Meeting service (start/join/advance/rate/end, 409 on second active, facilitator-only, rating only in conclude by attending non-observers, summary compute + freeze), `realtime/broker.py` (LISTEN connection, per-team fan-out, reconnect), SSE route (hello, meeting, invalidate, heartbeat); tests (role rules, concurrent start → one, timer over-time via FixedClock, mt1/mt2 summaries equal golden, broker unit test).
-- **2.3 GLM: Web foundation.** Next 16 scaffold in `web/` (TS strict, Tailwind 4, shadcn init + button/card/table/dialog/select/dropdown/badge/input/textarea/tabs/accordion/progress/tooltip/sonner/avatar/skeleton), QueryClient provider, `npm run gen:api` (openapi-typescript from `api/openapi.json`, which I export in 1.4), typed openapi-fetch client with the error envelope, `/login` switcher, `proxy.ts`, app shell with team switcher and user menu, `/teams/[teamId]` placeholder, `next.config` rewrites for dev, `Dockerfile` (standalone output), compose `web` + `edge` (Caddy) services and `Caddyfile`.
-- **2.4 ME:** review each branch, run all suites, merge (`--no-ff`), regenerate API types, export `openapi.json`. **Spike:** `curl -N` the SSE stream through Caddy and through Next dev rewrites, then trigger a mutation and confirm the event arrives in under 1 s. If the Next dev proxy buffers, dev talks to the API directly with dev-only CORS.
-- Done when: `docker compose up` → log in at `localhost:8080` → team switcher works; all API tests are green.
+- **2.3 ME:** review each branch, run all suites, merge (`--no-ff`), export `openapi.json`, regenerate web types. **Spike:** `curl -N` the SSE stream through Caddy and through Next dev rewrites, then trigger a mutation and confirm the event arrives in under 1 s. If the Next dev proxy buffers, dev talks to the API directly with dev-only CORS.
+- **Done when:** all API tests are green, locally and in Docker; SSE events arrive through Caddy in under 1 s.
 
 ### Phase 3: Team page  *(1 GLM task; one worker keeps the four sections consistent)*
 - **3.1 GLM:** the four sections per §3 with every action, query hooks per resource, `useTeamEvents`, forms (RHF + zod), loading/empty/error states, observer read-only, company-TZ formatting, toasts on errors (403/409/412 messages).
@@ -281,10 +283,10 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 ## 9. Schedule (your time, UTC+6)
 | Day | Target |
 |---|---|
-| Mon 23 (tonight) | Phase 0, start Phase 1 |
-| Tue 24 | Finish Phase 1, Phase 2 (API + web foundation) |
-| Wed 25 | Phase 3 (Team page), Phase 4 (Meeting page) |
-| Thu 26 | Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
+| Mon 23 | Phase 0 ✅ |
+| Tue 24 | Phase 1 (foundations + full Docker stack), start Phase 2 (team-data + meeting APIs) |
+| Wed 25 | Finish Phase 2, Phase 3 (Team page), start Phase 4 (Meeting page) |
+| Thu 26 | Finish Phase 4, Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
 | Fri 27 | Phase 7 (bonus, time-boxed), Phase 8 docs |
 | Sat 28 | Buffer, you record the video, submit Saturday evening (hard stop Sun 10:59 your time) |
 
