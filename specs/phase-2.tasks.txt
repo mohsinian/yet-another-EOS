@@ -1,0 +1,3 @@
+# glm-fleet task list for Phase 2 (paths are relative to this file)
+team-data-api: @phase-2a-team-data-api.md
+meetings-realtime: @phase-2b-meetings-realtime.md
