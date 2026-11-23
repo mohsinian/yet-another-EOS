@@ -31,7 +31,5 @@ async def health(
     # SQLAlchemyError: the statement failed (constraints are not possible here, so the
     # connection or the server is gone). OSError: the connection could not even be opened.
     except (SQLAlchemyError, OSError):
-        return JSONResponse(
-            status_code=503, content=ErrorResponse(error=UNAVAILABLE).model_dump()
-        )
+        return JSONResponse(status_code=503, content=ErrorResponse(error=UNAVAILABLE).model_dump())
     return Health(status="ok", now=get_clock(request).now())

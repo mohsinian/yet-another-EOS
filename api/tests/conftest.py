@@ -64,7 +64,9 @@ def migrated_database(test_database_url: str) -> Iterator[str]:
     # maintenance database `postgres`. WITH (FORCE) also evicts connections a previous
     # run may have left open.
     admin_dsn = (
-        url.set(database="postgres").render_as_string(hide_password=False).replace("+asyncpg", "", 1)
+        url.set(database="postgres")
+        .render_as_string(hide_password=False)
+        .replace("+asyncpg", "", 1)
     )
     escaped_name = url.database.replace('"', '""')
 

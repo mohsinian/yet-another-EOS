@@ -5,15 +5,16 @@ Revises:
 Create Date: 2026-11-23 22:45:49.762801+00:00
 
 """
-from typing import Sequence, Union
+
+from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "0001"
-down_revision: Union[str, Sequence[str], None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 # Hand-written SQL, one statement per op.execute() (asyncpg prepares every statement, so a
@@ -68,7 +69,8 @@ UPGRADE: tuple[str, ...] = (
       CONSTRAINT ck_measurables_goal_shape CHECK (
         (goal_type = 'between' AND goal_value IS NULL AND goal_min IS NOT NULL
            AND goal_max IS NOT NULL AND goal_min <= goal_max)
-        OR (goal_type <> 'between' AND goal_value IS NOT NULL AND goal_min IS NULL AND goal_max IS NULL)
+        OR (goal_type <> 'between' AND goal_value IS NOT NULL AND goal_min IS NULL AND goal_max IS
+            NULL)
       ),
       CONSTRAINT ck_measurables_goal_finite CHECK (
         goal_value NOT IN ('NaN', 'Infinity', '-Infinity')
@@ -98,7 +100,8 @@ UPGRADE: tuple[str, ...] = (
       title     text NOT NULL CHECK (btrim(title) <> ''),
       owner_id  text NOT NULL REFERENCES users(id),
       quarter   text NOT NULL CHECK (quarter ~ '^[0-9]{4}-Q[1-4]$'),
-      status    text NOT NULL CHECK (status IN ('on_track', 'off_track', 'complete'))  -- owner-set (seeded) status
+      -- status is owner-set (seeded)
+      status    text NOT NULL CHECK (status IN ('on_track', 'off_track', 'complete'))
     );
     """,
     "CREATE INDEX ix_rocks_team_quarter ON rocks (team_id, quarter);",
@@ -131,8 +134,10 @@ UPGRADE: tuple[str, ...] = (
       CONSTRAINT uq_issues_id_team UNIQUE (id, team_id),
       CONSTRAINT fk_issues_source_measurable FOREIGN KEY (source_measurable_id, team_id)
         REFERENCES measurables (id, team_id),
-      CONSTRAINT ck_issues_source_pair CHECK ((source_measurable_id IS NULL) = (source_week_start IS NULL)),
-      CONSTRAINT ck_issues_source_week_monday CHECK (source_week_start IS NULL OR extract(isodow FROM source_week_start) = 1),
+      CONSTRAINT ck_issues_source_pair CHECK ((source_measurable_id IS NULL) = (source_week_start IS
+          NULL)),
+      CONSTRAINT ck_issues_source_week_monday CHECK (source_week_start IS NULL OR extract(isodow
+          FROM source_week_start) = 1),
       CONSTRAINT ck_issues_solved_has_note CHECK (
         (solved_at IS NULL AND resolution_note IS NULL)
         OR (solved_at IS NOT NULL AND resolution_note IS NOT NULL AND btrim(resolution_note) <> '')
@@ -142,7 +147,8 @@ UPGRADE: tuple[str, ...] = (
     """,
     """
     -- No duplicate open Issue for the same Measurable + week (the "Make it an Issue" guarantee).
-    CREATE UNIQUE INDEX uq_issues_open_measurable_week ON issues (source_measurable_id, source_week_start)
+    CREATE UNIQUE INDEX uq_issues_open_measurable_week ON issues (source_measurable_id,
+        source_week_start)
       WHERE solved_at IS NULL AND source_measurable_id IS NOT NULL;
     """,
     "CREATE INDEX ix_issues_team_open ON issues (team_id) WHERE solved_at IS NULL;",
@@ -156,7 +162,8 @@ UPGRADE: tuple[str, ...] = (
       done_at          timestamptz,
       source_issue_id  text,
       created_at       timestamptz NOT NULL,
-      CONSTRAINT fk_todos_source_issue FOREIGN KEY (source_issue_id, team_id) REFERENCES issues (id, team_id),
+      CONSTRAINT fk_todos_source_issue FOREIGN KEY (source_issue_id, team_id) REFERENCES issues (id,
+          team_id),
       CONSTRAINT ck_todos_done_after_created CHECK (done_at IS NULL OR done_at >= created_at)
     );
     """,
@@ -179,7 +186,8 @@ UPGRADE: tuple[str, ...] = (
     """,
     """
     -- One active meeting per team.
-    CREATE UNIQUE INDEX uq_meetings_one_active_per_team ON meetings (team_id) WHERE ended_at IS NULL;
+    CREATE UNIQUE INDEX uq_meetings_one_active_per_team ON meetings (team_id) WHERE ended_at IS
+        NULL;
     """,
     """
     CREATE TABLE meeting_attendees (
@@ -208,7 +216,8 @@ UPGRADE: tuple[str, ...] = (
     """,
     """
     -- Role rules backstop (the API enforces these too). Admins count as members of every team.
-    CREATE FUNCTION assert_team_user(p_user_id text, p_team_id text, p_what text, p_allow_observer boolean)
+    CREATE FUNCTION assert_team_user(p_user_id text, p_team_id text, p_what text, p_allow_observer
+        boolean)
     RETURNS void LANGUAGE plpgsql AS $$
     DECLARE v_role text;
     BEGIN
@@ -243,7 +252,8 @@ UPGRADE: tuple[str, ...] = (
     """
     CREATE FUNCTION trg_attendee_can_join() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
-      PERFORM assert_team_user(NEW.user_id, (SELECT team_id FROM meetings WHERE id = NEW.meeting_id),
+      PERFORM assert_team_user(NEW.user_id, (SELECT team_id FROM meetings WHERE id =
+          NEW.meeting_id),
                                'attendee', true);
       RETURN NEW;
     END $$;
@@ -251,7 +261,8 @@ UPGRADE: tuple[str, ...] = (
     """
     CREATE FUNCTION trg_rater_can_rate() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
-      PERFORM assert_team_user(NEW.user_id, (SELECT team_id FROM meetings WHERE id = NEW.meeting_id),
+      PERFORM assert_team_user(NEW.user_id, (SELECT team_id FROM meetings WHERE id =
+          NEW.meeting_id),
                                'rater', false);
       RETURN NEW;
     END $$;
@@ -273,7 +284,8 @@ UPGRADE: tuple[str, ...] = (
       FOR EACH ROW EXECUTE FUNCTION trg_owner_can_own();
     """,
     """
-    CREATE TRIGGER meetings_facilitator BEFORE INSERT OR UPDATE OF facilitator_id, team_id ON meetings
+    CREATE TRIGGER meetings_facilitator BEFORE INSERT OR UPDATE OF facilitator_id, team_id ON
+        meetings
       FOR EACH ROW EXECUTE FUNCTION trg_facilitator_can_facilitate();
     """,
     """

@@ -23,7 +23,8 @@ TODO_SQL = """
     VALUES (:id, :team_id, :title, :owner_id, :due_date, :created_at, :source_issue_id)
 """
 MEETING_SQL = """
-    INSERT INTO meetings (id, team_id, facilitator_id, started_at, current_section, section_started_at)
+    INSERT INTO meetings (id, team_id, facilitator_id, started_at,
+                          current_section, section_started_at)
     VALUES (:id, :team_id, :facilitator_id, :started_at, 'scorecard', :started_at)
 """
 ATTENDEE_SQL = (
@@ -137,8 +138,12 @@ async def test_one_active_meeting_per_team(session: AsyncSession) -> None:
     # ...but not a second one while the first is still running.
     await rejected(session, MEETING_SQL, **meeting(id="mt91"))
     # Other teams are not affected.
-    await accepted(session, MEETING_SQL, **meeting(id="mt92", team_id="team_sales", facilitator_id="u6"))
-    await accepted(session, MEETING_SQL, **meeting(id="mt93", team_id="team_ops", facilitator_id="u8"))
+    await accepted(
+        session, MEETING_SQL, **meeting(id="mt92", team_id="team_sales", facilitator_id="u6")
+    )
+    await accepted(
+        session, MEETING_SQL, **meeting(id="mt93", team_id="team_ops", facilitator_id="u8")
+    )
 
 
 async def test_issue_owner_is_a_team_member(session: AsyncSession) -> None:
@@ -155,8 +160,12 @@ async def test_issue_owner_is_a_team_member(session: AsyncSession) -> None:
 
 async def test_todo_source_issue_belongs_to_the_same_team(session: AsyncSession) -> None:
     # i1 is a team_lead issue; this to-do belongs to team_sales.
-    await rejected(session, TODO_SQL, **todo(team_id="team_sales", owner_id="u6", source_issue_id="i1"))
-    await accepted(session, TODO_SQL, **todo(team_id="team_sales", owner_id="u6", source_issue_id="i8"))
+    await rejected(
+        session, TODO_SQL, **todo(team_id="team_sales", owner_id="u6", source_issue_id="i1")
+    )
+    await accepted(
+        session, TODO_SQL, **todo(team_id="team_sales", owner_id="u6", source_issue_id="i8")
+    )
 
 
 async def test_a_solved_issue_has_a_resolution_note(session: AsyncSession) -> None:
@@ -182,7 +191,12 @@ async def test_issue_source_measurable_belongs_to_the_same_team(session: AsyncSe
     await rejected(
         session,
         ISSUE_SQL,
-        **issue(team_id="team_sales", owner_id="u6", source_measurable_id="m1", source_week_start=date(2026, 11, 2)),
+        **issue(
+            team_id="team_sales",
+            owner_id="u6",
+            source_measurable_id="m1",
+            source_week_start=date(2026, 11, 2),
+        ),
     )
 
 
@@ -199,7 +213,9 @@ async def test_meeting_attendance_and_ratings_follow_the_roles(session: AsyncSes
     # Observers may join a meeting...
     await accepted(session, ATTENDEE_SQL, meeting_id="mt90", user_id="u5", joined_at=NOW)
     # ...but may not rate it.
-    error = await rejected(session, RATING_SQL, meeting_id="mt90", user_id="u5", rating=5, rated_at=NOW)
+    error = await rejected(
+        session, RATING_SQL, meeting_id="mt90", user_id="u5", rating=5, rated_at=NOW
+    )
     assert "rater u5 is an observer" in str(error.orig)
     # And someone from another team may not join.
     error = await rejected(session, ATTENDEE_SQL, meeting_id="mt90", user_id="u8", joined_at=NOW)
@@ -213,15 +229,25 @@ async def test_issue_title_is_not_blank(session: AsyncSession) -> None:
 async def test_new_rows_continue_the_seed_ids(session: AsyncSession) -> None:
     """The seed holds i1..i9, t1..t41 and mt1..mt2: the next ids carry on from there."""
     issue_id = await session.scalar(
-        text("INSERT INTO issues (team_id, title, owner_id, created_at) VALUES ('team_lead', 'New', 'u2', :now) RETURNING id"),
+        text(
+            "INSERT INTO issues (team_id, title, owner_id, created_at) "
+            "VALUES ('team_lead', 'New', 'u2', :now) RETURNING id"
+        ),
         {"now": NOW},
     )
     todo_id = await session.scalar(
-        text("INSERT INTO todos (team_id, title, owner_id, due_date, created_at) VALUES ('team_lead', 'New', 'u2', :due, :now) RETURNING id"),
+        text(
+            "INSERT INTO todos (team_id, title, owner_id, due_date, created_at) "
+            "VALUES ('team_lead', 'New', 'u2', :due, :now) RETURNING id"
+        ),
         {"due": date(2026, 11, 18), "now": NOW},
     )
     meeting_id = await session.scalar(
-        text("INSERT INTO meetings (team_id, facilitator_id, started_at, current_section, section_started_at) VALUES ('team_lead', 'u2', :now, 'scorecard', :now) RETURNING id"),
+        text(
+            "INSERT INTO meetings (team_id, facilitator_id, started_at, current_section, "
+            "section_started_at) VALUES ('team_lead', 'u2', :now, 'scorecard', :now) "
+            "RETURNING id"
+        ),
         {"now": NOW},
     )
     assert (issue_id, todo_id, meeting_id) == ("i10", "t42", "mt3")

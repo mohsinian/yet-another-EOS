@@ -282,7 +282,12 @@ def _rows(seed: SeedData) -> dict[str, list[dict[str, Any]]]:
             for sort_order, m in enumerate(seed.measurables)
         ],
         "scores": [
-            {"measurable_id": s.measurable_id, "week_start": s.week_start, "value": s.value, "version": 1}
+            {
+                "measurable_id": s.measurable_id,
+                "week_start": s.week_start,
+                "value": s.value,
+                "version": 1,
+            }
             for s in seed.scores
         ],
         "rocks": [

@@ -1,1 +1,0 @@
-seed: inserted 181 rows (companies 1, teams 3, users 9, memberships 11, measurables 7, scores 83, rocks 7, milestones 12, issues 9, todos 20, meetings 2, meeting_attendees 10, meeting_ratings 7)
