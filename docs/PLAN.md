@@ -228,6 +228,7 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 ### Phase 3: Team page  *(1 GLM task; one worker keeps the four sections consistent)*
 - **3.1 GLM:** the four sections per §3 with every action, query hooks per resource, `useTeamEvents`, forms (RHF + zod), loading/empty/error states, observer read-only, company-TZ formatting, toasts on errors (403/409/412 messages).
   The spec tells the worker to follow the installed `emil-design-eng` skill for interaction polish and `ask-sonner` for toasts.
+  Polish backlog from Phase 1 screenshots: on `/login` the role badges don't line up in a column (team names vary in width); use a fixed-width team column or put team names under the user's name.
 - **3.2 ME:** drive the real app as u1 (admin), u2 (member of two teams), u5 (observer), u6 (sales). Check the journey's "before the meeting" steps, two browsers for live invalidation, and fix the UX. Run `break-ui` on the Scorecard and Issues (long titles, empty lists, huge values) and `review-animations` on whatever motion exists.
 
 ### Phase 4: Meeting page
