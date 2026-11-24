@@ -6,21 +6,24 @@ connection drops, the browser reconnects on its own (after `retry: 2000`) and ge
 `hello`, so nothing has to be replayed from the server.
 
 Order matters in `stream_team_events`:
-1. The request's database session is closed before streaming. A stream can stay open for hours,
+1. Authorization runs first (`TeamRead`), so a refused request gets a normal JSON 401/403.
+2. The request's database session is closed before streaming. A stream can stay open for hours,
    and holding a pooled connection for that long would starve the pool.
-2. The subscription is made before `hello` is built, so no change can fall between the two.
-3. The generator reads the subscription's queue. When the browser disconnects, Starlette cancels
-   the generator, and `finally` removes the subscription.
+3. Inside the stream, the subscription is made before `hello` is built, so no change can fall
+   between the two. Both happen inside the generator, so its `finally` always unsubscribes: when
+   the browser disconnects, Starlette cancels the generator.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.deps import ClockDep, SessionDep, TeamRead
 from app.domain.timeutil import format_utc
@@ -59,23 +62,12 @@ async def stream_team_events(
 ) -> StreamingResponse:
     team_id = access.team.id
     await session.close()  # do not hold a pooled connection while the stream is open
-
-    subscription = broker.subscribe(team_id)
-    try:
-        now = clock.now()
-        async with request.app.state.sessionmaker() as hello_session:
-            meeting = await active_meeting(hello_session, team_id)
-            state = None if meeting is None else await meeting_state(hello_session, meeting, now)
-    except BaseException:
-        broker.unsubscribe(subscription)
-        raise
-    hello = {
-        "server_now": format_utc(now),
-        "meeting": None if state is None else state.model_dump(mode="json"),
-    }
+    sessionmaker = request.app.state.sessionmaker
 
     async def messages() -> AsyncIterator[str]:
+        subscription = broker.subscribe(team_id)
         try:
+            hello = await _hello(sessionmaker, team_id, clock.now())
             yield f"retry: {RETRY_MILLISECONDS}\n\n"
             yield format_sse("hello", hello)
             while True:
@@ -95,3 +87,16 @@ async def stream_team_events(
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+async def _hello(
+    sessionmaker: async_sessionmaker[AsyncSession], team_id: str, now: datetime
+) -> dict[str, Any]:
+    """The first message: the server's clock and the team's running meeting (or null)."""
+    async with sessionmaker() as session:
+        meeting = await active_meeting(session, team_id)
+        state = None if meeting is None else await meeting_state(session, meeting, now)
+    return {
+        "server_now": format_utc(now),
+        "meeting": None if state is None else state.model_dump(mode="json"),
+    }

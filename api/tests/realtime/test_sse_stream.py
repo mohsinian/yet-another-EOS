@@ -198,3 +198,24 @@ async def test_authorization_is_checked_before_streaming(base_url):
     finally:
         await anonymous.aclose()
         await u6.aclose()
+
+
+async def test_closed_streams_leave_no_subscriptions_behind(app, base_url):
+    broker = app.state.broker
+    u3 = await signed_in(base_url, "u3")
+    try:
+        for _ in range(3):
+            async with u3.stream("GET", "/api/teams/team_lead/events") as response:
+                stream = Stream(response)
+                assert (await stream.block())["event"] == "retry"
+                assert (await stream.block())["event"] == "hello"
+                assert broker.subscriber_count("team_lead") >= 1
+
+        # Unsubscribing happens when the server notices the disconnect: poll for up to WAIT.
+        for _ in range(int(WAIT / 0.02)):
+            if broker.subscriber_count("team_lead") == 0:
+                break
+            await asyncio.sleep(0.02)
+        assert broker.subscriber_count("team_lead") == 0
+    finally:
+        await u3.aclose()

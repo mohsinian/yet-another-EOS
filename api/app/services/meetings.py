@@ -112,8 +112,12 @@ def _already_running(meeting: Meeting) -> Conflict:
 async def join_meeting(
     session: AsyncSession, team_id: str, meeting_id: str, user: User, now: datetime
 ) -> Meeting:
-    """Add the caller as an attendee. Joining twice is harmless: the first `joined_at` is kept."""
-    meeting = await load_meeting(session, team_id, meeting_id)
+    """Add the caller as an attendee. Joining twice is harmless: the first `joined_at` is kept.
+
+    The row lock makes a join wait for an `end` running at the same moment, so nobody is added
+    to a meeting whose summary has already been frozen.
+    """
+    meeting = await load_meeting(session, team_id, meeting_id, lock=True)
     if meeting.ended_at is not None:
         raise Conflict("The meeting has ended")
     inserted = await session.scalar(
@@ -161,8 +165,12 @@ async def rate_meeting(
     rating: int,
     now: datetime,
 ) -> Meeting:
-    """Record or change the caller's rating. Only attendees rate, only in Conclude."""
-    meeting = await load_meeting(session, team_id, meeting_id)
+    """Record or change the caller's rating. Only attendees rate, only in Conclude.
+
+    The row lock makes a rating wait for an `end` running at the same moment, so a rating can
+    never be saved after the summary (which includes the average) has been frozen.
+    """
+    meeting = await load_meeting(session, team_id, meeting_id, lock=True)
     if meeting.ended_at is not None:
         raise Conflict("The meeting has ended")
     attendee = await session.get(MeetingAttendee, (meeting.id, user.id))

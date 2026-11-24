@@ -122,6 +122,10 @@ class Broker:
         self._subscribers.setdefault(team_id, set()).add(subscription)
         return subscription
 
+    def subscriber_count(self, team_id: str) -> int:
+        """How many streams are open for a team (for tests and diagnostics)."""
+        return len(self._subscribers.get(team_id, ()))
+
     def unsubscribe(self, subscription: Subscription) -> None:
         subscribers = self._subscribers.get(subscription.team_id)
         if subscribers is None:
