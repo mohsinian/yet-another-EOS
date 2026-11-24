@@ -4,13 +4,10 @@ from datetime import date, timedelta
 
 import httpx
 
+from tests.helpers import assert_error
+
 SHORT = {"on_track": "on", "off_track": "off", "pending": "pending"}
 WEEKS = [(date(2026, 8, 17) + timedelta(weeks=i)).isoformat() for i in range(13)]
-
-
-def assert_error(response: httpx.Response, status: int, code: str) -> None:
-    assert response.status_code == status, response.text
-    assert response.json()["error"]["code"] == code, response.text
 
 
 def row(body: dict, measurable_id: str) -> dict:

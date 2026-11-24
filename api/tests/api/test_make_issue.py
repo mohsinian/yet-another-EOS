@@ -1,13 +1,8 @@
 """Make it an Issue: from an off-track Scorecard cell, one Issue per Measurable and week."""
 
-import httpx
+from tests.helpers import assert_error
 
 CELL_URL = "/api/teams/team_lead/measurables/{m}/scores/{week}/issue"
-
-
-def assert_error(response: httpx.Response, status: int, code: str) -> None:
-    assert response.status_code == status, response.text
-    assert response.json()["error"]["code"] == code, response.text
 
 
 async def test_creates_an_issue_then_returns_the_same_one(client_as):

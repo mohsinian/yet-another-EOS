@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import FixedClock
 from app.models import Meeting
-from tests.api.conftest import assert_error
+from tests.helpers import assert_error
 
 TEAM = "/api/teams/team_lead"
 

@@ -33,9 +33,3 @@ async def client_as(app: FastAPI) -> AsyncIterator[ClientFactory]:
     yield make
     for client in clients:
         await client.aclose()
-
-
-def assert_error(response: httpx.Response, status: int, code: str) -> None:
-    """The response is an error with this status and error code (the standard envelope)."""
-    assert response.status_code == status, response.text
-    assert response.json()["error"]["code"] == code, response.text

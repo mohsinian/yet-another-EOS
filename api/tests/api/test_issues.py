@@ -2,10 +2,7 @@
 
 import httpx
 
-
-def assert_error(response: httpx.Response, status: int, code: str) -> None:
-    assert response.status_code == status, response.text
-    assert response.json()["error"]["code"] == code, response.text
+from tests.helpers import assert_error
 
 
 async def ids(client: httpx.AsyncClient, status: str = "open", team: str = "team_lead") -> list:
