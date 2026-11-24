@@ -5,17 +5,13 @@ from fastapi import Depends
 
 from app.auth import COOKIE_NAME
 from app.deps import team_writer
+from tests.helpers import assert_error
 
 
 async def login(client, user_id: str):
     response = await client.post("/api/auth/login", json={"user_id": user_id})
     assert response.status_code == 200, response.text
     return response
-
-
-def assert_error(response, status: int, code: str) -> None:
-    assert response.status_code == status, response.text
-    assert response.json()["error"]["code"] == code
 
 
 # --------------------------------------------------------------------------- sign-in
@@ -175,3 +171,35 @@ async def test_observer_reads_but_cannot_write(app, client):
 
     await login(client, "u2")
     assert (await client.post("/api/teams/team_lead/write-probe")).status_code == 200
+
+
+# ------------------------------------------------------------------ session expiry
+
+
+def _token_signed_at(offset_seconds: int, monkeypatch) -> str:
+    """A session token whose signing time is `offset_seconds` from the real now."""
+    import time
+
+    from itsdangerous import TimestampSigner
+
+    from app.auth import issue_session
+
+    with monkeypatch.context() as patch:
+        patch.setattr(TimestampSigner, "get_timestamp", lambda _: int(time.time()) + offset_seconds)
+        return issue_session("u2", "a-test-secret-of-16+chars")
+
+
+def test_a_token_signed_slightly_in_the_future_is_accepted(monkeypatch):
+    # The clock stepped back a second after sign-in (WSL, VMs): the user must stay signed in.
+    from app.auth import read_session
+
+    assert read_session(_token_signed_at(+2, monkeypatch), "a-test-secret-of-16+chars") == "u2"
+
+
+def test_a_token_older_than_seven_days_is_rejected(monkeypatch):
+    from app.auth import SESSION_MAX_AGE_SECONDS, read_session
+
+    old = _token_signed_at(-(SESSION_MAX_AGE_SECONDS + 60), monkeypatch)
+    assert read_session(old, "a-test-secret-of-16+chars") is None
+    fresh = _token_signed_at(-(SESSION_MAX_AGE_SECONDS - 60), monkeypatch)
+    assert read_session(fresh, "a-test-secret-of-16+chars") == "u2"
