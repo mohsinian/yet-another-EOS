@@ -104,7 +104,7 @@ async def test_hello_then_meeting_and_section_events(base_url):
         async with u3.stream("GET", "/api/teams/team_lead/events") as response:
             assert response.status_code == 200
             assert response.headers["content-type"].startswith("text/event-stream")
-            assert response.headers["cache-control"] == "no-cache"
+            assert response.headers["cache-control"] == "no-cache, no-transform"
             stream = Stream(response)
 
             retry = await stream.block()
@@ -217,5 +217,17 @@ async def test_closed_streams_leave_no_subscriptions_behind(app, base_url):
                 break
             await asyncio.sleep(0.02)
         assert broker.subscriber_count("team_lead") == 0
+    finally:
+        await u3.aclose()
+
+
+async def test_stream_headers_stop_proxies_from_buffering(base_url):
+    # Without no-transform the Next.js dev proxy gzips the stream and holds every event back.
+    u3 = await signed_in(base_url, "u3")
+    try:
+        async with u3.stream("GET", "/api/teams/team_lead/events") as response:
+            assert response.headers["content-type"].startswith("text/event-stream")
+            assert response.headers["cache-control"] == "no-cache, no-transform"
+            assert response.headers["x-accel-buffering"] == "no"
     finally:
         await u3.aclose()

@@ -85,7 +85,9 @@ async def stream_team_events(
     return StreamingResponse(
         messages(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # no-transform: proxies (e.g. the Next.js dev server) must not gzip the stream, which
+        # would buffer it until the end.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 
