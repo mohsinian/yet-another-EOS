@@ -1,0 +1,151 @@
+"""To-Dos: the list, the weekly completion rate, and done/undo (spec 2a).
+
+Services here flush and publish; the route commits. The rules (overdue, completion) come from
+the domain module, never from this file.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date, datetime
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.rules import TODO_COMPLETION_TARGET, TodoFacts, is_overdue, todo_completion
+from app.errors import NotFound, ValidationFailed
+from app.models import Issue, Team, Todo, User
+from app.schemas.common import UserRef
+from app.schemas.todos import Completion, IssueRef, TodoCompletion
+from app.schemas.todos import Todo as TodoOut
+from app.services.events import publish_invalidate
+from app.services.teams import team_time_context
+
+
+async def todo_views(session: AsyncSession, todos: Sequence[Todo], today: date) -> list[TodoOut]:
+    """To-Dos as the API shows them: owner names and source Issue titles, in two queries."""
+    if not todos:
+        return []
+    owner_ids = {t.owner_id for t in todos}
+    owners = {
+        u.id: u for u in (await session.scalars(select(User).where(User.id.in_(owner_ids)))).all()
+    }
+    issue_ids = {t.source_issue_id for t in todos if t.source_issue_id}
+    issue_titles: dict[str, str] = {}
+    if issue_ids:
+        rows = await session.execute(select(Issue.id, Issue.title).where(Issue.id.in_(issue_ids)))
+        issue_titles = {row.id: row.title for row in rows}
+
+    out: list[TodoOut] = []
+    for t in todos:
+        owner = owners[t.owner_id]
+        source = None
+        if t.source_issue_id is not None:
+            source = IssueRef(id=t.source_issue_id, title=issue_titles[t.source_issue_id])
+        out.append(
+            TodoOut(
+                id=t.id,
+                title=t.title,
+                owner=UserRef(id=owner.id, name=owner.name),
+                due_date=t.due_date,
+                done_at=t.done_at,
+                created_at=t.created_at,
+                overdue=is_overdue(_facts(t), today),
+                source_issue=source,
+            )
+        )
+    return out
+
+
+def _facts(t: Todo) -> TodoFacts:
+    return TodoFacts(id=t.id, due_date=t.due_date, done_at=t.done_at, created_at=t.created_at)
+
+
+async def todo_in_team(session: AsyncSession, team: Team, todo_id: str) -> Todo:
+    todo = (
+        await session.scalars(select(Todo).where(Todo.id == todo_id, Todo.team_id == team.id))
+    ).one_or_none()
+    if todo is None:
+        raise NotFound("To-Do not found")
+    return todo
+
+
+async def list_todos(
+    session: AsyncSession,
+    team: Team,
+    status: Literal["open", "done", "all"],
+    created_since: datetime | None,
+    now: datetime,
+) -> list[TodoOut]:
+    """Open To-Dos by due date, done ones by when they were finished (newest first).
+
+    `created_since` keeps only To-Dos created at or after that instant (the meeting's Conclude
+    section uses it to show the To-Dos made in this meeting).
+    """
+    ctx = await team_time_context(session, team, now)
+    open_rows: list[Todo] = []
+    done_rows: list[Todo] = []
+    if status in ("open", "all"):
+        query = (
+            select(Todo)
+            .where(Todo.team_id == team.id, Todo.done_at.is_(None))
+            .order_by(Todo.due_date, Todo.id)
+        )
+        if created_since is not None:
+            query = query.where(Todo.created_at >= created_since)
+        open_rows = list((await session.scalars(query)).all())
+    if status in ("done", "all"):
+        query = (
+            select(Todo)
+            .where(Todo.team_id == team.id, Todo.done_at.is_not(None))
+            .order_by(Todo.done_at.desc(), Todo.id)
+        )
+        if created_since is not None:
+            query = query.where(Todo.created_at >= created_since)
+        done_rows = list((await session.scalars(query)).all())
+    return await todo_views(session, open_rows + done_rows, ctx.today)
+
+
+async def todo_completion_for_week(
+    session: AsyncSession, team: Team, week_start: date | None, now: datetime
+) -> TodoCompletion:
+    """Share of the To-Dos due in a week that were done before the next Monday.
+
+    Defaults to the last closed week. `completion` is null when nothing was due that week.
+    """
+    ctx = await team_time_context(session, team, now)
+    week = week_start or ctx.last_closed_week
+    if week.weekday() != 0:
+        raise ValidationFailed("week_start must be a Monday")
+    todos = (await session.scalars(select(Todo).where(Todo.team_id == team.id))).all()
+    result = todo_completion([_facts(t) for t in todos], week, ctx.timezone)
+    completion = None
+    if result is not None:
+        completion = Completion(
+            due=result.due,
+            done=result.done,
+            rate_percent=result.rate_percent,
+            meets_target=result.meets_target,
+        )
+    return TodoCompletion(
+        week_start=week,
+        target_percent=int(TODO_COMPLETION_TARGET * 100),
+        completion=completion,
+    )
+
+
+async def set_todo_done(
+    session: AsyncSession, team: Team, todo_id: str, done: bool, now: datetime
+) -> TodoOut:
+    """Mark done (keeping the original done time if it was already done) or undo."""
+    ctx = await team_time_context(session, team, now)
+    todo = await todo_in_team(session, team, todo_id)
+    if done:
+        if todo.done_at is None:
+            todo.done_at = now
+    else:
+        todo.done_at = None
+    await session.flush()
+    await publish_invalidate(session, team.id, "todos")
+    return (await todo_views(session, [todo], ctx.today))[0]
