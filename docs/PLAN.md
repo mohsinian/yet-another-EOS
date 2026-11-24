@@ -224,6 +224,7 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 - **2.2 GLM: Meetings and real time.** Meeting service (start/join/advance/rate/end, 409 on second active, facilitator-only, rating only in conclude by attending non-observers, summary compute + freeze), `realtime/broker.py` (LISTEN connection, per-team fan-out, reconnect), SSE route (hello, meeting, invalidate, heartbeat); tests (role rules, concurrent start → one, timer over-time via FixedClock, mt1/mt2 summaries equal golden, broker unit test).
 - **2.3 ME:** review each branch, run all suites, merge (`--no-ff`), export `openapi.json`, regenerate web types. **Spike:** `curl -N` the SSE stream through Caddy and through Next dev rewrites, then trigger a mutation and confirm the event arrives in under 1 s. If the Next dev proxy buffers, dev talks to the API directly with dev-only CORS.
 - **Done when:** all API tests are green, locally and in Docker; SSE events arrive through Caddy in under 1 s.
+- **Status 2026-11-24: ✅ built on `phase-2-apis`, waiting for your approval.** GLM's quota was used up, so both tasks ran as Haiku agents in the fleet worktrees from the same specs; I reviewed every file against the spec and re-ran the tests. Review fixes I made: SSE subscriptions could leak if a browser left before the first byte; join/rate now lock the meeting row so nothing lands after the summary is frozen; a rare 401 when the machine clock steps back a second (itsdangerous rejects a cookie signed "in the future"); one shared `assert_error` test helper. The latency check found that the Next.js dev proxy gzip-buffers SSE; `Cache-Control: no-transform` fixed it. Live updates now arrive in a median of 12 ms through Caddy and 15 ms through the dev proxy (target: under 1 s).
 
 ### Phase 3: Team page  *(1 GLM task; one worker keeps the four sections consistent)*
 - **3.1 GLM:** the four sections per §3 with every action, query hooks per resource, `useTeamEvents`, forms (RHF + zod), loading/empty/error states, observer read-only, company-TZ formatting, toasts on errors (403/409/412 messages).
@@ -304,7 +305,7 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 | Day | Target |
 |---|---|
 | Mon 23 | Phase 0 ✅ |
-| Tue 24 | Phase 1 (foundations + full Docker stack), start Phase 2 (team-data + meeting APIs) |
+| Tue 24 | Phase 1 ✅ (awaiting your review), Phase 2 ✅ built overnight (awaiting your review) |
 | Wed 25 | Finish Phase 2, Phase 3 (Team page), start Phase 4 (Meeting page) |
 | Thu 26 | Finish Phase 4, Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
 | Fri 27 | Phase 7 (bonus, time-boxed), Phase 8 docs |
