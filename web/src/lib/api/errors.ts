@@ -52,6 +52,27 @@ export function isNetworkError(error: unknown): error is ApiError {
 type ApiResult = { data?: unknown; error?: unknown; response: Response };
 
 /**
+ * Like `unwrap`, but also returns the `Response`, so a caller can tell a 201 from
+ * a 200 (`makeIssueFromScore` means something different in each).
+ */
+export async function unwrapResponse<T extends ApiResult>(
+  request: Promise<T>,
+): Promise<{ data: NonNullable<T["data"]>; response: Response }> {
+  let result: T;
+  try {
+    result = await request;
+  } catch {
+    throw new ApiError(0, "network_error", "Can't reach the API.");
+  }
+
+  const { data, error, response } = result;
+  if (response.ok) {
+    return { data: data as NonNullable<T["data"]>, response };
+  }
+  throw toApiError(error, response.status);
+}
+
+/**
  * Turns an openapi-fetch call into its data, or throws an `ApiError`.
  *
  * openapi-fetch never throws for HTTP errors: it returns `{ error, response }`.
@@ -64,18 +85,27 @@ type ApiResult = { data?: unknown; error?: unknown; response: Response };
 export async function unwrap<T extends ApiResult>(
   request: Promise<T>,
 ): Promise<NonNullable<T["data"]>> {
-  let result: T;
-  try {
-    result = await request;
-  } catch {
-    throw new ApiError(0, "network_error", "Can't reach the API.");
-  }
+  const { data } = await unwrapResponse(request);
+  return data;
+}
 
-  const { data, error, response } = result;
-  if (response.ok) {
-    return data as NonNullable<T["data"]>;
+/** A user-facing sentence for any error (an `ApiError` message, else "Something went wrong."). */
+export function errorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong.";
+}
+
+/**
+ * For a 412 from `If-Match`: the server's current version of the resource, taken
+ * from the error's `details.current` (`ScoreCell` for a score, `Issue` for a
+ * priority). Undefined for anything else.
+ */
+export function conflictCurrent<T>(error: unknown): T | undefined {
+  if (!(error instanceof ApiError) || error.status !== 412) return undefined;
+  const { details } = error;
+  if (typeof details !== "object" || details === null || !("current" in details)) {
+    return undefined;
   }
-  throw toApiError(error, response.status);
+  return details.current as T;
 }
 
 function toApiError(body: unknown, status: number): ApiError {
