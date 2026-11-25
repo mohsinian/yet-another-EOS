@@ -6,7 +6,6 @@ import { queryKeys } from "./keys";
 
 type Scorecard = components["schemas"]["Scorecard"];
 type ScoreCell = components["schemas"]["ScoreCell"];
-type Issue = components["schemas"]["Issue"];
 
 export type PutScoreInput = {
   measurableId: string;
@@ -99,42 +98,6 @@ export function useMakeIssue(teamId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, "issues") });
       void queryClient.invalidateQueries({ queryKey: queryKeys.scorecard(teamId) });
-    },
-  });
-}
-
-export type UpdateIssuePriorityInput = {
-  issueId: string;
-  /** The new priority, or null to clear it. */
-  priority: number | null;
-  /** The Issue version you last saw; a 412 means someone else changed it first. */
-  ifMatch?: number;
-};
-
-/** Set or clear an open Issue's priority (`PATCH …/issues/{id}`). */
-export function useUpdateIssuePriority(teamId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["team", teamId, "updateIssuePriority"],
-    mutationFn: ({ issueId, priority, ifMatch }: UpdateIssuePriorityInput) =>
-      unwrap(
-        client.PATCH("/api/teams/{team_id}/issues/{issue_id}", {
-          params: { path: { team_id: teamId, issue_id: issueId } },
-          body: { priority },
-          headers: ifMatch === undefined ? undefined : { "If-Match": `"${ifMatch}"` },
-        }),
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, "issues") });
-    },
-    onError: (error, { issueId }) => {
-      // A stale If-Match: replace the Issue in the cached open list with the server's
-      // current one, so the component offers the fresher version. Other errors leave it alone.
-      const current = conflictCurrent<Issue>(error);
-      if (!current) return;
-      queryClient.setQueryData<Issue[]>(queryKeys.issues(teamId, "open"), (list) =>
-        list?.map((issue) => (issue.id === issueId ? current : issue)),
-      );
     },
   });
 }

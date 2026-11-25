@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ApiError, conflictCurrent, errorMessage } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
-import { useUpdateIssuePriority } from "@/lib/queries/scorecard";
+import { useUpdateIssuePriority } from "@/lib/queries/issues";
 
 type Issue = components["schemas"]["Issue"];
 
@@ -64,7 +64,7 @@ export function PrioritySelect({ teamId, issue }: PrioritySelectProps) {
           if (current) {
             toast.warning(`Someone else changed the priority to ${priorityLabel(current.priority)}.`, {
               action: {
-                label: `Use mine (${priorityLabel(issue.priority)})`,
+                label: `Use mine (${priorityLabel(priority)})`,
                 onClick: () => updatePriority.mutate({ issueId: issue.id, priority }),
               },
             });

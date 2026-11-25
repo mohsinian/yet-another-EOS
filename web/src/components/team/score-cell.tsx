@@ -242,7 +242,7 @@ export function ScoreCell({
         {error && (
           <p
             role="alert"
-            className="absolute top-full left-1/2 z-10 mt-1 w-max max-w-56 -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-xs font-normal text-background"
+            className="absolute right-0 bottom-full z-20 mb-1 w-max max-w-56 rounded-md bg-foreground px-2 py-1 text-xs font-normal text-background"
           >
             {error}
           </p>
