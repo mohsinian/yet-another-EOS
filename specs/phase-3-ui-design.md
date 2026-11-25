@@ -209,6 +209,6 @@ On `/login` the role badges don't line up (team names vary in width). Put the te
 | Badges | shadcn `Badge`: `destructive` for Overdue / Past due / Off track, `secondary` for neutral, `outline` for chips |
 | Tooltips | shadcn `Tooltip` (Base UI): `<Tooltip><TooltipTrigger render={<button …/>}>…</TooltipTrigger><TooltipContent>…</TooltipContent></Tooltip>` |
 | Loading / error / empty | `Skeleton`, `ErrorState` (with `onRetry`), `EmptyState` from `components/common/` |
-| Dates and numbers | only the helpers in `lib/format.ts` (`formatPlainDate`, `formatWeek`, `formatWeekRange`, `formatDateTime`, `formatScore`, `formatGoal`, `addDays`, `issueSourceLabel`) |
+| Dates and numbers | only the helpers in `lib/format.ts` (`formatPlainDate`, `formatInstantDate`, `formatWeek`, `formatWeekRange`, `formatDateTime`, `formatScore`, `formatGoal`, `addDays`, `issueSourceLabel`) |
 | Highlights | `useChangeHighlight`, `revealElement` (`lib/change-highlight.ts`). DOM ids: `issue-<id>` for Issue rows, `todo-<id>` for To-Do rows; section ids `scorecard`, `issues`, `todos`, `rocks` |
 | Toasts | `toast` from `sonner` (the `<Toaster />` is already mounted in the root layout) |

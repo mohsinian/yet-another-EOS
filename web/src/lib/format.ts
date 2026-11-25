@@ -161,6 +161,22 @@ export function formatDateTimeLong(iso: string, timeZone: string): string {
   return normalizeSpaces(instantFormatter(timeZone, true).format(new Date(iso)));
 }
 
+const instantDateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * The calendar date of an instant in company time: "2026-11-09T05:59:00Z",
+ * "America/Chicago" -> "Nov 8" (it is still Sunday evening in Chicago). Never slice
+ * the ISO string for this: its UTC date can be a day later.
+ */
+export function formatInstantDate(iso: string, timeZone: string): string {
+  let formatter = instantDateFormatterCache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
+    instantDateFormatterCache.set(timeZone, formatter);
+  }
+  return formatter.format(new Date(iso));
+}
+
 /*
  * Scores and goals.
  */

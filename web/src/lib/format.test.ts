@@ -5,6 +5,7 @@ import {
   formatDateTime,
   formatDateTimeLong,
   formatGoal,
+  formatInstantDate,
   formatPlainDate,
   formatScore,
   formatWeek,
@@ -171,5 +172,18 @@ describe("issueSourceLabel", () => {
       week_start: "2026-11-02",
     };
     expect(issueSourceLabel(source)).toBe("New deals closed · week of Nov 2");
+  });
+});
+
+describe("formatInstantDate", () => {
+  it("gives the company-time calendar date, not the UTC one", () => {
+    // 05:59Z on Nov 9 is Sun Nov 8, 11:59 PM in Chicago (CST, UTC-6).
+    expect(formatInstantDate("2026-11-09T05:59:00Z", "America/Chicago")).toBe("Nov 8");
+    expect(formatInstantDate("2026-11-09T06:01:00Z", "America/Chicago")).toBe("Nov 9");
+  });
+
+  it("uses daylight time before the switch", () => {
+    // 04:30Z on Oct 26 is Sun Oct 25, 11:30 PM CDT (UTC-5).
+    expect(formatInstantDate("2026-10-26T04:30:00Z", "America/Chicago")).toBe("Oct 25");
   });
 });

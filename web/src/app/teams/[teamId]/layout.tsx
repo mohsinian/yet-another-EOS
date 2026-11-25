@@ -15,7 +15,8 @@ export default function TeamLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <AppHeader teamId={teamId} connection={connection} />
+      {/* No indicator for a team the user can't open: there is no stream to show. */}
+      <AppHeader teamId={teamId} connection={team.isSuccess ? connection : undefined} />
       {children}
     </div>
   );
