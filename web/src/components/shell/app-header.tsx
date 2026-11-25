@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { ConnectionIndicator } from "@/components/shell/connection-indicator";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useMe } from "@/lib/queries/auth";
+import type { ConnectionStatus } from "@/lib/realtime/use-team-events";
 import { TeamSwitcher } from "./team-switcher";
 import { UserMenu } from "./user-menu";
 
 type AppHeaderProps = {
   /** The team currently open, read from the URL. */
   teamId: string;
+  /** Live status of the team's SSE stream; no indicator until the stream is mounted. */
+  connection?: ConnectionStatus;
 };
 
-export function AppHeader({ teamId }: AppHeaderProps) {
+export function AppHeader({ teamId, connection }: AppHeaderProps) {
   const me = useMe();
   // A 401 is handled globally (a redirect to /login), so there is nothing to retry here.
   const retryable = me.isError && !(me.error instanceof ApiError && me.error.status === 401);
@@ -35,6 +39,7 @@ export function AppHeader({ teamId }: AppHeaderProps) {
         <Skeleton className="h-7 w-32 rounded-md" />
       )}
       <div className="ml-auto flex items-center gap-2">
+        {connection && <ConnectionIndicator status={connection} />}
         {me.isPending && <Skeleton className="size-7 rounded-full" />}
         {me.data && <UserMenu user={me.data.user} />}
         {retryable && (
