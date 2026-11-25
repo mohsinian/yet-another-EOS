@@ -1,0 +1,125 @@
+"use client";
+
+import { FlagIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { revealElement } from "@/lib/change-highlight";
+import {
+  formatDateTime,
+  formatInstantDate,
+  issueSourceLabel,
+} from "@/lib/format";
+import type { components } from "@/lib/api/schema";
+import { PrioritySelect, priorityLabel } from "./priority-select";
+
+type Issue = components["schemas"]["Issue"];
+
+type IssueRowProps = {
+  teamId: string;
+  issue: Issue;
+  /** 1-based position in the open list. Solved rows have none. */
+  position?: number;
+  canWrite: boolean;
+  /** The team's company time zone, for every date shown. */
+  timezone: string;
+  /** Opens the Solve dialog for this Issue. */
+  onSolve: (issue: Issue) => void;
+  /** Opens the Add To-Do dialog for this Issue. */
+  onAddTodo: (issue: Issue) => void;
+};
+
+/** One Issue of the list: open (with priority and row actions) or solved (with its note). */
+export function IssueRow({
+  teamId,
+  issue,
+  position,
+  canWrite,
+  timezone,
+  onSolve,
+  onAddTodo,
+}: IssueRowProps) {
+  const solvedAt = issue.solved_at;
+  const isSolved = solvedAt !== null;
+
+  return (
+    <li
+      id={`issue-${issue.id}`}
+      data-change-key={issue.id}
+      className="flex items-start gap-2.5 px-4 py-2.5"
+    >
+      {position !== undefined && (
+        <span className="w-5 shrink-0 pt-px text-sm text-muted-foreground tabular-nums">
+          {position}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm break-words">{issue.title}</p>
+          {isSolved ? (
+            <span className="shrink-0 pt-px text-xs text-muted-foreground">
+              Solved {formatDateTime(solvedAt, timezone)}
+            </span>
+          ) : canWrite ? (
+            <PrioritySelect teamId={teamId} issue={issue} />
+          ) : (
+            <Badge
+              variant="secondary"
+              aria-label={issue.priority === null ? "No priority" : `Priority ${issue.priority}`}
+            >
+              {priorityLabel(issue.priority)}
+            </Badge>
+          )}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>{issue.owner.name}</span>
+          <span aria-hidden="true">·</span>
+          <Tooltip>
+            <TooltipTrigger
+              render={<span className="cursor-default">{formatInstantDate(issue.created_at, timezone)}</span>}
+            />
+            <TooltipContent>{formatDateTime(issue.created_at, timezone)}</TooltipContent>
+          </Tooltip>
+          {issue.source && (
+            <>
+              <span aria-hidden="true">·</span>
+              {/* Came from the Scorecard: the chip jumps back to that cell's section. */}
+              <Badge
+                variant="outline"
+                className="hover:bg-muted"
+                render={
+                  <button type="button" onClick={() => revealElement("scorecard")} />
+                }
+              >
+                <FlagIcon aria-hidden="true" />
+                {issueSourceLabel(issue.source)}
+              </Badge>
+            </>
+          )}
+          {canWrite && !isSolved && (
+            <span className="ml-auto flex gap-1.5">
+              <Button variant="outline" size="sm" onClick={() => onAddTodo(issue)}>
+                Add To-Do
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => onSolve(issue)}>
+                Solve
+              </Button>
+            </span>
+          )}
+        </div>
+        {isSolved && (
+          <div className="mt-1 flex items-start justify-between gap-2">
+            <p className="min-w-0 flex-1 text-sm whitespace-pre-wrap break-words">
+              &ldquo;{issue.resolution_note}&rdquo;
+            </p>
+            {canWrite && (
+              <Button variant="outline" size="sm" onClick={() => onAddTodo(issue)}>
+                Add To-Do
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
