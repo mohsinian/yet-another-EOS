@@ -133,11 +133,14 @@ function UserRow({ user, isPending, disabled, onSelect }: UserRowProps) {
             )}
           </AvatarFallback>
         </Avatar>
-        <span className="min-w-0 flex-1 truncate font-medium">{user.name}</span>
-        <Badge variant="secondary">{roleLabel(user.role)}</Badge>
-        <span className="hidden min-w-0 max-w-45 truncate text-muted-foreground sm:inline">
-          {teamNames}
+        {/* Teams under the name, so every role badge lines up in one column. */}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium">{user.name}</span>
+          {teamNames && (
+            <span className="truncate text-xs font-normal text-muted-foreground">{teamNames}</span>
+          )}
         </span>
+        <Badge variant="secondary">{roleLabel(user.role)}</Badge>
       </button>
     </li>
   );
