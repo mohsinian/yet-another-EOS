@@ -114,7 +114,7 @@ export function ScorecardSection({ teamId }: { teamId: string }) {
                       key={week}
                       scope="col"
                       className={cn(
-                        "min-w-[4.75rem] border-b bg-card px-2 py-1.5 text-center text-xs font-medium",
+                        "min-w-[4.5rem] border-b bg-card px-2 py-1.5 text-center text-xs font-medium",
                         week === data.last_closed_week && "bg-primary/5",
                       )}
                     >

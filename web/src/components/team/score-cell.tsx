@@ -142,7 +142,10 @@ export function ScoreCell({
     if (event.key === "Enter") {
       event.preventDefault();
       const parsed = parseScoreInput(draft);
-      if (!parsed.ok) return; // the bubble explains what's wrong; Enter does nothing
+      if (!parsed.ok) {
+        setError(parsed.message); // the bubble explains what's wrong; Enter does nothing else
+        return;
+      }
       handledByKeyboard.current = true;
       saveIfChanged(parsed.value);
       onFinishEdit("next");
