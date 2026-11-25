@@ -196,3 +196,19 @@ Done tab:
 
 ## 9. Small fix carried over from Phase 1
 On `/login` the role badges don't line up (team names vary in width). Put the team names on a second line under the user's name, so the badges sit in one column.
+
+## 10. Building blocks (both UI workers use exactly these, so the halves match)
+| Thing | Use |
+|---|---|
+| Section frame | `SectionCard` (`components/team/section-card.tsx`). Tabs go in its `actions` slot, left of the primary button |
+| List rows | `<ul className="divide-y">`, each row `px-4 py-2.5`; line 1 `text-sm`, line 2 (meta) `text-xs text-muted-foreground`, parts joined with ` · ` |
+| Row actions | `<Button variant="outline" size="sm">` (e.g. Add To-Do, Solve) |
+| Section primary action | `<Button size="sm">` with a lucide `PlusIcon` (e.g. New Issue) |
+| Tabs in a header | shadcn `Tabs` + `TabsList` + `TabsTrigger`, label + count (`Open · 5`) |
+| Status text | lucide icon (size 3.5) + text; green `text-status-on-track-foreground`, red `text-status-off-track-foreground`, grey `text-status-pending-foreground`; tints `bg-status-*` (tokens in `globals.css`) |
+| Badges | shadcn `Badge`: `destructive` for Overdue / Past due / Off track, `secondary` for neutral, `outline` for chips |
+| Tooltips | shadcn `Tooltip` (Base UI): `<Tooltip><TooltipTrigger render={<button …/>}>…</TooltipTrigger><TooltipContent>…</TooltipContent></Tooltip>` |
+| Loading / error / empty | `Skeleton`, `ErrorState` (with `onRetry`), `EmptyState` from `components/common/` |
+| Dates and numbers | only the helpers in `lib/format.ts` (`formatPlainDate`, `formatWeek`, `formatWeekRange`, `formatDateTime`, `formatScore`, `formatGoal`, `addDays`, `issueSourceLabel`) |
+| Highlights | `useChangeHighlight`, `revealElement` (`lib/change-highlight.ts`). DOM ids: `issue-<id>` for Issue rows, `todo-<id>` for To-Do rows; section ids `scorecard`, `issues`, `todos`, `rocks` |
+| Toasts | `toast` from `sonner` (the `<Toaster />` is already mounted in the root layout) |
