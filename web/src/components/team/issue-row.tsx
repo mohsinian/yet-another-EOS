@@ -49,15 +49,51 @@ export function IssueRow({
       className="flex items-start gap-2.5 px-4 py-2.5"
     >
       {position !== undefined && (
-        <span className="w-5 shrink-0 pt-px text-sm text-muted-foreground tabular-nums">
+        <span className="w-5 shrink-0 pt-1 text-sm text-muted-foreground tabular-nums">
           {position}
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
+      {/* Content on the left, controls in one column on the right (below it on phones). */}
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+        <div className="min-w-0 flex-1 pt-0.5">
           <p className="text-sm break-words">{issue.title}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>{issue.owner.name}</span>
+            <span aria-hidden="true">·</span>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className="cursor-default">
+                    {formatInstantDate(issue.created_at, timezone)}
+                  </span>
+                }
+              />
+              <TooltipContent>{formatDateTime(issue.created_at, timezone)}</TooltipContent>
+            </Tooltip>
+            {issue.source && (
+              <>
+                <span aria-hidden="true">·</span>
+                {/* Came from the Scorecard: the chip jumps back to that section. */}
+                <Badge
+                  variant="outline"
+                  className="hover:bg-muted"
+                  render={<button type="button" onClick={() => revealElement("scorecard")} />}
+                >
+                  <FlagIcon aria-hidden="true" />
+                  {issueSourceLabel(issue.source)}
+                </Badge>
+              </>
+            )}
+          </div>
+          {isSolved && (
+            <p className="mt-1.5 text-sm whitespace-pre-wrap break-words">
+              &ldquo;{issue.resolution_note}&rdquo;
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
           {isSolved ? (
-            <span className="shrink-0 pt-px text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Solved {formatDateTime(solvedAt, timezone)}
             </span>
           ) : canWrite ? (
@@ -70,55 +106,17 @@ export function IssueRow({
               {priorityLabel(issue.priority)}
             </Badge>
           )}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>{issue.owner.name}</span>
-          <span aria-hidden="true">·</span>
-          <Tooltip>
-            <TooltipTrigger
-              render={<span className="cursor-default">{formatInstantDate(issue.created_at, timezone)}</span>}
-            />
-            <TooltipContent>{formatDateTime(issue.created_at, timezone)}</TooltipContent>
-          </Tooltip>
-          {issue.source && (
-            <>
-              <span aria-hidden="true">·</span>
-              {/* Came from the Scorecard: the chip jumps back to that cell's section. */}
-              <Badge
-                variant="outline"
-                className="hover:bg-muted"
-                render={
-                  <button type="button" onClick={() => revealElement("scorecard")} />
-                }
-              >
-                <FlagIcon aria-hidden="true" />
-                {issueSourceLabel(issue.source)}
-              </Badge>
-            </>
+          {canWrite && (
+            <Button variant="outline" size="sm" onClick={() => onAddTodo(issue)}>
+              Add To-Do
+            </Button>
           )}
           {canWrite && !isSolved && (
-            <span className="ml-auto flex gap-1.5">
-              <Button variant="outline" size="sm" onClick={() => onAddTodo(issue)}>
-                Add To-Do
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => onSolve(issue)}>
-                Solve
-              </Button>
-            </span>
+            <Button variant="outline" size="sm" onClick={() => onSolve(issue)}>
+              Solve
+            </Button>
           )}
         </div>
-        {isSolved && (
-          <div className="mt-1 flex items-start justify-between gap-2">
-            <p className="min-w-0 flex-1 text-sm whitespace-pre-wrap break-words">
-              &ldquo;{issue.resolution_note}&rdquo;
-            </p>
-            {canWrite && (
-              <Button variant="outline" size="sm" onClick={() => onAddTodo(issue)}>
-                Add To-Do
-              </Button>
-            )}
-          </div>
-        )}
       </div>
     </li>
   );

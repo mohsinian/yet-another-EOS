@@ -43,7 +43,7 @@ const STATUS_TINT: Record<ScoreCellData["status"], string> = {
 };
 
 const CELL_BOX =
-  "flex h-11 w-full items-center justify-end gap-1.5 pr-6 pl-2 text-sm outline-none";
+  "flex h-11 w-full items-center justify-end gap-1 pr-5 pl-1.5 text-sm outline-none";
 
 const CORNER_BUTTON =
   "absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-foreground/10 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg:not([class*='size-'])]:size-3";
@@ -235,7 +235,7 @@ export function ScoreCell({
           aria-label={`${measurable.name}, week of ${formatWeek(cell.week_start)} score`}
           aria-invalid={error ? true : undefined}
           className={cn(
-            "h-11 w-full bg-transparent pr-6 pl-2 text-right text-sm tabular-nums outline-none",
+            "h-11 w-full bg-transparent pr-5 pl-1.5 text-right text-sm tabular-nums outline-none",
             error && "outline-2 -outline-offset-2 outline-destructive",
           )}
         />

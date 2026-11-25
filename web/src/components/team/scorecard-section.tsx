@@ -94,18 +94,20 @@ export function ScorecardSection({ teamId }: { teamId: string }) {
       ) : (
         <>
           <div ref={scrollRef} className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm">
+            {/* Fixed layout: the 13 weeks share the width evenly; below 74rem the
+                container scrolls (name 12rem + goal 3.5rem + 13 weeks x 4.5rem). */}
+            <table className="w-full min-w-[74rem] table-fixed border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
                   <th
                     scope="col"
-                    className="sticky left-0 z-10 w-56 min-w-56 border-b bg-card px-3 py-1.5 text-left text-xs font-medium text-muted-foreground"
+                    className="sticky left-0 z-10 w-48 min-w-48 border-b bg-card px-3 py-1.5 text-left text-xs font-medium text-muted-foreground"
                   >
                     Measurable
                   </th>
                   <th
                     scope="col"
-                    className="sticky left-56 z-10 w-16 min-w-16 border-r border-b bg-card px-2 py-1.5 text-left text-xs font-medium text-muted-foreground"
+                    className="sticky left-48 z-10 w-14 min-w-14 border-r border-b bg-card px-2 py-1.5 text-left text-xs font-medium text-muted-foreground"
                   >
                     Goal
                   </th>
@@ -137,14 +139,14 @@ export function ScorecardSection({ teamId }: { teamId: string }) {
                   <tr key={row.id} className="group/row">
                     <th
                       scope="row"
-                      className="sticky left-0 z-10 w-56 min-w-56 border-b bg-card px-3 py-1.5 text-left align-middle"
+                      className="sticky left-0 z-10 w-48 min-w-48 border-b bg-card px-3 py-1.5 text-left align-middle"
                     >
                       <div className="text-sm font-medium [overflow-wrap:anywhere]">{row.name}</div>
                       <div className="text-xs font-normal text-muted-foreground">
                         {row.owner.name} · {row.unit}
                       </div>
                     </th>
-                    <td className="sticky left-56 z-10 w-16 min-w-16 border-r border-b bg-card px-2 py-1.5 align-middle text-xs text-muted-foreground">
+                    <td className="sticky left-48 z-10 w-14 min-w-14 border-r border-b bg-card px-2 py-1.5 align-middle text-xs text-muted-foreground">
                       {formatGoal(row.goal)}
                     </td>
                     {row.cells.map((cell) => (
