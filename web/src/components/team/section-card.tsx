@@ -1,6 +1,15 @@
+"use client";
+
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { cn } from "cn";
+
+/**
+ * The heading level of section titles below this point. The Team page uses h2 (under the
+ * page's h1); the Meeting page wraps its sections in level 3, because there they sit under
+ * the meeting section's own h2 ("Scorecard", "IDS", ...), and two equal h2s would be confusing.
+ */
+export const SectionHeadingLevel = createContext<2 | 3>(2);
 
 type SectionCardProps = {
   /** Anchor id, e.g. "issues": links and "View" actions scroll here. */
@@ -29,6 +38,7 @@ export function SectionCard({
   className,
 }: SectionCardProps) {
   const titleId = `${id}-title`;
+  const Heading = useContext(SectionHeadingLevel) === 3 ? "h3" : "h2";
 
   return (
     <section
@@ -41,10 +51,10 @@ export function SectionCard({
       )}
     >
       <header className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-2.5">
-        <h2 id={titleId} className="flex items-center gap-2 text-sm font-semibold">
+        <Heading id={titleId} className="flex items-center gap-2 text-sm font-semibold">
           <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
           {title}
-        </h2>
+        </Heading>
         {meta && <div className="min-w-0 text-xs text-muted-foreground">{meta}</div>}
         {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </header>

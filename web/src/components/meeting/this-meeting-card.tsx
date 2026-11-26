@@ -62,13 +62,13 @@ export function ThisMeetingCard({ team, meeting }: ThisMeetingCardProps) {
   return (
     <SectionCard id="this-meeting" title="This meeting" icon={ListChecksIcon}>
       <div ref={listRef} className="flex flex-col">
-        <h3 className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <h4 className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           To-Dos added{todosQuery.data ? ` · ${meetingTodos.length}` : ""}
-        </h3>
+        </h4>
         <TodoRows query={todosQuery} todos={meetingTodos} />
-        <h3 className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <h4 className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Issues solved{solvedQuery.data ? ` · ${solvedIssues.length}` : ""}
-        </h3>
+        </h4>
         <IssueRows query={solvedQuery} issues={solvedIssues} timezone={timezone} />
       </div>
     </SectionCard>

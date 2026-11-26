@@ -6,6 +6,7 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IssuesSection } from "@/components/team/issues-section";
 import { ScorecardSection } from "@/components/team/scorecard-section";
+import { SectionHeadingLevel } from "@/components/team/section-card";
 import type { components } from "@/lib/api/schema";
 import { errorMessage } from "@/lib/api/errors";
 import { formatWeek } from "@/lib/format";
@@ -100,29 +101,32 @@ export function MeetingRoom({ team, meeting, receivedAt, joinError, onRetryJoin 
           <p className="mt-0.5 text-sm text-muted-foreground">{sectionHint(meeting)}</p>
         </div>
 
-        {meeting.section === "scorecard" && <ScorecardSection teamId={team.id} />}
+        {/* The cards below sit under this section's h2, so their titles are h3. */}
+        <SectionHeadingLevel.Provider value={3}>
+          {meeting.section === "scorecard" && <ScorecardSection teamId={team.id} />}
 
-        {meeting.section === "ids" && (
-          <div className="grid min-w-0 gap-5 xl:grid-cols-12">
-            <div className="min-w-0 xl:col-span-8">
-              <IssuesSection teamId={team.id} />
+          {meeting.section === "ids" && (
+            <div className="grid min-w-0 gap-5 xl:grid-cols-12">
+              <div className="min-w-0 xl:col-span-8">
+                <IssuesSection teamId={team.id} />
+              </div>
+              <div className="min-w-0 xl:col-span-4">
+                <ThisMeetingCard team={team} meeting={meeting} />
+              </div>
             </div>
-            <div className="min-w-0 xl:col-span-4">
-              <ThisMeetingCard team={team} meeting={meeting} />
-            </div>
-          </div>
-        )}
+          )}
 
-        {meeting.section === "conclude" && (
-          <div className="grid min-w-0 gap-5 xl:grid-cols-12">
-            <div className="min-w-0 xl:col-span-7">
-              <ThisMeetingCard team={team} meeting={meeting} />
+          {meeting.section === "conclude" && (
+            <div className="grid min-w-0 gap-5 xl:grid-cols-12">
+              <div className="min-w-0 xl:col-span-7">
+                <ThisMeetingCard team={team} meeting={meeting} />
+              </div>
+              <div className="min-w-0 xl:col-span-5">
+                <RatingCard team={team} meeting={meeting} />
+              </div>
             </div>
-            <div className="min-w-0 xl:col-span-5">
-              <RatingCard team={team} meeting={meeting} />
-            </div>
-          </div>
-        )}
+          )}
+        </SectionHeadingLevel.Provider>
       </div>
     </div>
   );

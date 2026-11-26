@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, CheckIcon, LoaderCircleIcon, MicIcon, SquareIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, CircleStopIcon, LoaderCircleIcon, MicIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AttendeeList } from "@/components/meeting/attendee-list";
@@ -168,7 +168,7 @@ export function MeetingRail({ team, meeting, receivedAt }: MeetingRailProps) {
           className="self-start text-muted-foreground"
           onClick={() => setEndDialogOpen(true)}
         >
-          <SquareIcon aria-hidden="true" />
+          <CircleStopIcon aria-hidden="true" />
           End meeting
         </Button>
       )}
