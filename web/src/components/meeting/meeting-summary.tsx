@@ -73,6 +73,19 @@ function formatCompanyDate(iso: string, timeZone: string): string {
   return formatter.format(new Date(iso));
 }
 
+/** "9:00 – 10:15 AM CST": the zone once when both ends share it (not across a DST switch). */
+function formatTimeRange(startIso: string, endIso: string, timeZone: string): string {
+  const start = formatTime(startIso, timeZone);
+  const end = formatTime(endIso, timeZone);
+  const startParts = start.split(" ");
+  const endParts = end.split(" ");
+  // ["9:00", "AM", "CST"]: drop the start's AM/PM and zone when both match the end's.
+  if (startParts[1] === endParts[1] && startParts[2] === endParts[2]) {
+    return `${startParts[0]} – ${end}`;
+  }
+  return `${start} – ${end}`;
+}
+
 export type MeetingSummaryViewProps = {
   team: TeamDetail;
   meetingId: string;
@@ -96,7 +109,11 @@ export function MeetingSummaryView({ team, meetingId }: MeetingSummaryViewProps)
     if (scheduledRefetch.current) return;
     scheduledRefetch.current = true;
     const timer = setTimeout(() => void refetch(), 1000);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // Unmounted before it fired (or React's dev double-run): allow scheduling again.
+      scheduledRefetch.current = false;
+    };
   }, [error, refetch]);
 
   if (summary.isPending) return <SummarySkeleton />;
@@ -131,8 +148,9 @@ export function MeetingSummaryView({ team, meetingId }: MeetingSummaryViewProps)
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">Meeting summary</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {formatCompanyDate(data.started_at, timezone)} · {formatTime(data.started_at, timezone)}{" "}
-            – {formatTime(data.ended_at, timezone)} · Facilitated by {data.facilitator.name}
+            {formatCompanyDate(data.started_at, timezone)} ·{" "}
+            {formatTimeRange(data.started_at, data.ended_at, timezone)} · Facilitated by{" "}
+            {data.facilitator.name}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             Saved when the meeting ended; later edits don&apos;t change it.

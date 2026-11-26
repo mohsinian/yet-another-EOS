@@ -57,8 +57,7 @@ export function SectionTimer({ meeting, receivedAt }: SectionTimerProps) {
   const tone = TONES[clock.tone];
   // The section's progress: full once over time, 0 when the agenda gives no length.
   const fraction = clock.plannedSeconds > 0 ? Math.min(clock.elapsedSeconds / clock.plannedSeconds, 1) : 0;
-  const wholeMinutes = Math.round((over ? clock.overSeconds : clock.remainingSeconds) / 60);
-  const label = `${title} timer, ${wholeMinutes} ${wholeMinutes === 1 ? "minute" : "minutes"} ${
+  const label = `${title} timer, ${spokenMinutes(over ? clock.overSeconds : clock.remainingSeconds)} ${
     over ? "over" : "left"
   }`;
 
@@ -86,4 +85,11 @@ export function SectionTimer({ meeting, receivedAt }: SectionTimerProps) {
       </p>
     </div>
   );
+}
+
+/** Whole minutes for the timer's label, so it doesn't change every second: "3 minutes", "1 minute", "less than a minute". */
+function spokenMinutes(seconds: number): string {
+  if (seconds < 60) return "less than a minute";
+  const minutes = Math.round(seconds / 60);
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
 }
