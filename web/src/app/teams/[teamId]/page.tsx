@@ -1,23 +1,17 @@
 "use client";
 
 import { EyeIcon } from "lucide-react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
-import { ErrorState } from "@/components/common/error-state";
-import { LoadingState } from "@/components/common/loading-state";
 import { IssuesSection } from "@/components/team/issues-section";
+import { MeetingBanner } from "@/components/team/meeting-banner";
 import { RocksSection } from "@/components/team/rocks-section";
 import { ScorecardSection } from "@/components/team/scorecard-section";
+import { PageFrame, TeamLoadError } from "@/components/team/team-access";
 import { TodosSection } from "@/components/team/todos-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError, isNetworkError } from "@/lib/api/errors";
-import { formatPlainDate } from "@/lib/format";
-import { useMe } from "@/lib/queries/auth";
+import { formatPlainDate, timeZoneLabel } from "@/lib/format";
 import { useTeam } from "@/lib/queries/team";
-import { firstTeamPath } from "@/lib/routes";
 
 /**
  * The Team page: Scorecard, Issues, To-Dos and Rocks for one team.
@@ -33,21 +27,10 @@ export default function TeamPage() {
   if (team.isPending) return <TeamPageSkeleton />;
 
   if (team.isError) {
-    const status = team.error instanceof ApiError ? team.error.status : undefined;
-    if (status === 401) {
-      // The redirect to /login is already on its way (see app/providers.tsx).
-      return (
-        <PageFrame>
-          <LoadingState label="Redirecting to sign in…" />
-        </PageFrame>
-      );
-    }
-    if (status === 403 || status === 404) return <NoAccess />;
     return (
       <PageFrame>
-        <ErrorState
-          title={isNetworkError(team.error) ? "Can't reach the API" : "Couldn't load this team"}
-          message={team.error.message}
+        <TeamLoadError
+          error={team.error}
           onRetry={() => void team.refetch()}
           isRetrying={team.isFetching}
         />
@@ -67,7 +50,7 @@ export default function TeamPage() {
             {timeZoneLabel(context.timezone)}
           </p>
         </div>
-        {/* Phase 4: "Start meeting" / "Meeting in progress → Join" goes here. */}
+        <MeetingBanner teamId={teamId} />
       </div>
 
       {!viewer.can_write && (
@@ -95,42 +78,6 @@ export default function TeamPage() {
       </div>
     </PageFrame>
   );
-}
-
-/** "America/Chicago" -> "Central Time" (the generic name, right in winter and summer). */
-function timeZoneLabel(timeZone: string): string {
-  const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longGeneric" })
-    .formatToParts(new Date())
-    .find((p) => p.type === "timeZoneName");
-  return part?.value ?? timeZone;
-}
-
-function NoAccess() {
-  const me = useMe();
-  const firstTeam = me.data?.teams[0];
-
-  return (
-    <PageFrame>
-      <ErrorState
-        title="You don't have access to this team"
-        message="The server enforces this too. Ask an admin to add you, or go back to a team you belong to."
-        action={
-          me.data && (
-            <Link
-              href={firstTeamPath(me.data)}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              {firstTeam ? `Back to ${firstTeam.name}` : "Back to home"}
-            </Link>
-          )
-        }
-      />
-    </PageFrame>
-  );
-}
-
-function PageFrame({ children }: { children: ReactNode }) {
-  return <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>;
 }
 
 /** Same shape as the loaded page, so nothing jumps when the data arrives. */

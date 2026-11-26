@@ -52,6 +52,8 @@
   --color-status-off-track-foreground: var(--status-off-track-foreground);
   --color-status-pending: var(--status-pending);
   --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-ending: var(--status-ending);
+  --color-status-ending-foreground: var(--status-ending-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -106,6 +108,9 @@
   --status-off-track-foreground: oklch(0.55 0.19 27);
   --status-pending: oklch(0.96 0 0);
   --status-pending-foreground: oklch(0.5 0 0);
+  /* A meeting section in its last minute (amber), before it goes over time (off-track red). */
+  --status-ending: oklch(0.97 0.05 85);
+  --status-ending-foreground: oklch(0.53 0.14 60);
 }
 
 @layer base {

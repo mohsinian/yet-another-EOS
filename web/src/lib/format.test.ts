@@ -8,6 +8,7 @@ import {
   formatInstantDate,
   formatPlainDate,
   formatScore,
+  formatTime,
   formatWeek,
   formatWeekRange,
   issueSourceLabel,
@@ -185,5 +186,12 @@ describe("formatInstantDate", () => {
   it("uses daylight time before the switch", () => {
     // 04:30Z on Oct 26 is Sun Oct 25, 11:30 PM CDT (UTC-5).
     expect(formatInstantDate("2026-10-26T04:30:00Z", "America/Chicago")).toBe("Oct 25");
+  });
+});
+
+describe("formatTime", () => {
+  it("gives the company-time clock time with its zone", () => {
+    expect(formatTime("2026-11-11T15:00:00Z", "America/Chicago")).toBe("9:00 AM CST");
+    expect(formatTime("2026-10-28T16:15:00Z", "America/Chicago")).toBe("11:15 AM CDT");
   });
 });

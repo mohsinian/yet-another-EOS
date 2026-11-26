@@ -177,6 +177,23 @@ export function formatInstantDate(iso: string, timeZone: string): string {
   return formatter.format(new Date(iso));
 }
 
+const timeFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+/** Just the clock time in company time: "2026-11-11T15:00:00Z", "America/Chicago" -> "9:00 AM CST". */
+export function formatTime(iso: string, timeZone: string): string {
+  let formatter = timeFormatterCache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
+    timeFormatterCache.set(timeZone, formatter);
+  }
+  return normalizeSpaces(formatter.format(new Date(iso)));
+}
+
 /*
  * Scores and goals.
  */
@@ -230,4 +247,12 @@ export function parseScoreInput(text: string): { ok: true; value: number | null 
 /** "New deals closed · week of Nov 2": the Scorecard cell an Issue was made from. */
 export function issueSourceLabel(source: IssueSource): string {
   return `${source.measurable_name} · week of ${formatWeek(source.week_start)}`;
+}
+
+/** "America/Chicago" -> "Central Time" (the generic name, right in winter and summer). */
+export function timeZoneLabel(timeZone: string): string {
+  const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longGeneric" })
+    .formatToParts(new Date())
+    .find((p) => p.type === "timeZoneName");
+  return part?.value ?? timeZone;
 }
