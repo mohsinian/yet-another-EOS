@@ -1,0 +1,113 @@
+# The `make test` stack (project l10-test), run through scripts/test.sh.
+# One tmpfs Postgres serves two databases: `eos_test` for the API suite and `eos`
+# for the app stack the E2E test drives. Nothing is published to the host, so this
+# can run while the dev stack is up; the script always tears the project down.
+name: l10-test
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: eos
+      POSTGRES_PASSWORD: eos
+      POSTGRES_DB: eos
+    # Data on tmpfs: every run starts from an empty cluster, nothing to keep.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eos -d eos"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The pytest suite against `eos_test` (conftest drops and recreates it every run).
+  api-tests:
+    build:
+      context: ./api
+      target: test
+    command: ["pytest"]
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://eos:eos@db:5432/eos_test
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["tests"]
+
+  # eslint + tsc + vitest on the same locked dependencies as the build.
+  web-tests:
+    build:
+      context: ./web
+      target: test
+    profiles: ["tests"]
+
+  # The app the E2E test drives: fresh migrate + seed (entrypoint), anchored clock.
+  api:
+    build:
+      context: ./api
+      target: runtime
+    environment:
+      DATABASE_URL: postgresql+asyncpg://eos:eos@db:5432/eos
+      # Quoted: unquoted, YAML reads it as a timestamp and compose passes "2026-11-11 15:00:00 +0000 UTC".
+      APP_NOW: "2026-11-11T15:00:00Z"
+      APP_CLOCK: anchored
+      SESSION_SECRET: test-only-session-secret-0123456789
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  web:
+    build:
+      context: ./web
+      target: runtime
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  edge:
+    image: caddy:2-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      # Through Caddy itself, so this covers the web service too (busybox wget is in the image).
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/login"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 5s
+
+  # The Playwright runner: report and traces land in the host folder e2e/out, so they
+  # survive the teardown. One parent mount, because Playwright deletes and recreates its
+  # output folders and a mount point can't be deleted. Runs as your user; ipc host gives
+  # Chromium enough /dev/shm.
+  e2e:
+    build: ./e2e
+    environment:
+      BASE_URL: http://edge:8080
+      CI: "1"
+      HOME: /tmp
+      E2E_DEMO_FAILURE: ${E2E_DEMO_FAILURE:-0}
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ipc: host
+    volumes:
+      - ./e2e/out:/e2e/out
+    depends_on:
+      edge:
+        condition: service_healthy
+    profiles: ["tests"]
