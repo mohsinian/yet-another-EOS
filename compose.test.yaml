@@ -47,7 +47,8 @@ services:
       target: runtime
     environment:
       DATABASE_URL: postgresql+asyncpg://eos:eos@db:5432/eos
-      APP_NOW: 2026-11-11T15:00:00Z
+      # Quoted: unquoted, YAML reads it as a timestamp and compose passes "2026-11-11 15:00:00 +0000 UTC".
+      APP_NOW: "2026-11-11T15:00:00Z"
       APP_CLOCK: anchored
       SESSION_SECRET: test-only-session-secret-0123456789
     depends_on:
@@ -91,8 +92,10 @@ services:
       retries: 40
       start_period: 5s
 
-  # The Playwright runner: report and traces land in host bind mounts, so they
-  # survive the teardown. Runs as your user; ipc host gives Chromium enough /dev/shm.
+  # The Playwright runner: report and traces land in the host folder e2e/out, so they
+  # survive the teardown. One parent mount, because Playwright deletes and recreates its
+  # output folders and a mount point can't be deleted. Runs as your user; ipc host gives
+  # Chromium enough /dev/shm.
   e2e:
     build: ./e2e
     environment:
@@ -103,8 +106,7 @@ services:
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     ipc: host
     volumes:
-      - ./e2e/test-results:/e2e/test-results
-      - ./e2e/playwright-report:/e2e/playwright-report
+      - ./e2e/out:/e2e/out
     depends_on:
       edge:
         condition: service_healthy

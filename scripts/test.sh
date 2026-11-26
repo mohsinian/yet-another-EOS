@@ -24,10 +24,10 @@ trap cleanup EXIT
 # A previous interrupted run may have left the project behind; start clean.
 "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1
 
-# Playwright's report and traces land in these bind mounts; create them as you,
-# so the container (running as you) can write into them.
-rm -rf e2e/test-results e2e/playwright-report
-mkdir -p e2e/test-results e2e/playwright-report
+# Playwright's report and traces land in e2e/out (a bind mount); create it as you,
+# so the container (running as you) can write into it.
+rm -rf e2e/out
+mkdir -p e2e/out
 
 # Build every image first: a build failure ends the run before any suite starts.
 echo "=== Building images ==="
@@ -63,7 +63,7 @@ echo "=== Results ==="
 if [[ $api_rc -eq 0 ]]; then echo "PASS  api-tests (pytest)"; else echo "FAIL  api-tests (pytest)"; fi
 if [[ $web_rc -eq 0 ]]; then echo "PASS  web-tests (lint, types, unit)"; else echo "FAIL  web-tests (lint, types, unit)"; fi
 if [[ $e2e_rc -eq 0 ]]; then echo "PASS  e2e (Playwright, two browsers)"; else echo "FAIL  e2e (Playwright, two browsers)"; fi
-echo "Playwright report: e2e/playwright-report/index.html (traces in e2e/test-results/)"
+echo "Playwright report: e2e/out/playwright-report/index.html (failure traces: e2e/out/test-results/)"
 
 if [[ $api_rc -ne 0 || $web_rc -ne 0 || $e2e_rc -ne 0 ]]; then
   exit 1

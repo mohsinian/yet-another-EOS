@@ -108,7 +108,10 @@ async function expectSection(page: Page, title: string, timeout?: number): Promi
   });
 }
 
-/** The header's "Live" connection status: the team's SSE stream is up. */
+/**
+ * The header's "Live" connection status: the team's SSE stream is up. (The indicator is
+ * a `status` region, which takes no accessible name from its text, so match the text.)
+ */
 async function expectLive(page: Page): Promise<void> {
-  await expect(page.getByRole("status", { name: "Live" })).toBeVisible();
+  await expect(page.getByRole("banner").getByText("Live", { exact: true })).toBeVisible();
 }
