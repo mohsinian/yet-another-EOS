@@ -38,8 +38,9 @@ export function TeamSwitcher({ teams, currentTeamId }: TeamSwitcherProps) {
         <ChevronDownIcon className="text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuLabel>Teams</DropdownMenuLabel>
+        {/* Base UI requires a menu label to sit inside its group (here the radio group). */}
         <DropdownMenuRadioGroup value={currentTeamId}>
+          <DropdownMenuLabel>Teams</DropdownMenuLabel>
           {teams.map((team) => (
             <DropdownMenuRadioItem
               key={team.id}

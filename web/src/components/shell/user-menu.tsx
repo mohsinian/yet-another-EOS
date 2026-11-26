@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -58,19 +59,22 @@ export function UserMenu({ user }: { user: UserSummary }) {
         <ChevronDownIcon className="text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="flex flex-col items-start gap-0.5">
-          <span className="text-sm text-foreground">{user.name}</span>
-          <span className="truncate font-normal">{user.email}</span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleSwitchUser} disabled={logout.isPending}>
-          {logout.isPending ? (
-            <LoaderCircleIcon className="animate-spin" aria-hidden="true" />
-          ) : (
-            <LogOutIcon aria-hidden="true" />
-          )}
-          Switch user
-        </DropdownMenuItem>
+        {/* Base UI requires a menu label to sit inside a group. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex flex-col items-start gap-0.5">
+            <span className="text-sm text-foreground">{user.name}</span>
+            <span className="truncate font-normal">{user.email}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleSwitchUser} disabled={logout.isPending}>
+            {logout.isPending ? (
+              <LoaderCircleIcon className="animate-spin" aria-hidden="true" />
+            ) : (
+              <LogOutIcon aria-hidden="true" />
+            )}
+            Switch user
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
