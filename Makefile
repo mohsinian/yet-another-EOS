@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 APP_NOW ?= 2026-11-11T15:00:00Z
 
-.PHONY: help up down logs ps reset rules-report db-up api-dev api-test api-lint web-dev web-check gen-api
+.PHONY: help up down logs ps reset test rules-report db-up api-dev api-test api-lint web-dev web-check gen-api
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
@@ -20,6 +20,9 @@ logs: ## Follow logs from all containers
 
 ps: ## Show container status
 	$(COMPOSE) ps
+
+test: ## Run every suite in Docker: API (pytest), web (lint, types, unit), two-browser E2E
+	./scripts/test.sh
 
 reset: ## Reset the database to the seed state and restart the API (its clock restarts at APP_NOW)
 	$(COMPOSE) run --rm -T api python -m app.seed --reset
