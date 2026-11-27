@@ -16,6 +16,12 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
+# test: lint, types and unit tests on the same locked dependencies (`make test` runs it).
+FROM deps AS test
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY . .
+CMD ["sh", "-c", "npm run lint && npm run typecheck && npm test"]
+
 # 3. Run only what the standalone server needs (it traces its own node_modules).
 FROM node:22-alpine AS runtime
 WORKDIR /app

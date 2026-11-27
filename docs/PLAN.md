@@ -245,6 +245,8 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 - **5.1 GLM:** `e2e/` Playwright project and the two-browser test (§4) — it switches teams through the header menu (the Phase 3 crash went unnoticed because nothing opened it), `compose.test.yaml` (tmpfs Postgres, api-tests service, app stack, e2e service), `scripts/test.sh` + `make test` (exit code reflects all suites; always tears down; copies `playwright-report` and traces out).
 - **5.2 ME:** run `make test` from a fresh clone; commit a failure trace to `docs/artifacts/`; write `docs/testing.md` (fixture and clock strategy).
 
+- **Status 2026-11-26: ✅ built on `phase-5-tests` (stacked on Phase 4).** `make test` runs three suites in the compose project `l10-test` (in-memory Postgres, no published ports, so it runs beside the dev stack): pytest (285), web lint + types + vitest (60), and the two-browser Playwright test (≈ 4 s). Green from a fresh clone in 1:47. One GLM task built it; its sandbox couldn't run compose, so my first real runs found three bugs: unquoted `APP_NOW` was read by YAML as a timestamp, Playwright can't delete a mount point used as its output dir, and a `status` region has no accessible name from its text. `E2E_DEMO_FAILURE=1 make test` produced the committed two-browser trace (`docs/artifacts/`); `docs/testing.md` has the fixture and clock strategy.
+
 ### Phase 6: Hardening  *(ME)*
 - `/code-review xhigh` on the whole repo; `/security-review`; fix findings.
 - Clean-clone check: `git clone` → `docker compose up` → full journey → `make test` → `make rules-report | diff - rules_report.json` → `APP_NOW` variants (week flip, Nov 18, 2027-01-05).
@@ -312,7 +314,7 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 | Mon 23 | Phase 0 ✅ |
 | Tue 24 | Phase 1 ✅ (awaiting your review), Phase 2 ✅ built overnight (awaiting your review) |
 | Wed 25 | Phase 3 ✅ built (awaiting your look in the browser), start Phase 4 (Meeting page) |
-| Thu 26 | Phase 4 ✅ built (live at :8080 for your look); Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
+| Thu 26 | Phase 4 ✅ built (live at :8080 for your look); Phase 5 ✅ `make test` green; Phase 6 (hardening) next |
 | Fri 27 | Phase 7 (bonus, time-boxed), Phase 8 docs |
 | Sat 28 | Buffer, you record the video, submit Saturday evening (hard stop Sun 10:59 your time) |
 
