@@ -29,11 +29,31 @@ ClockDep = Annotated[Clock, Depends(get_clock)]
 _WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
+# `Sec-Fetch-Site` values that mean "this app's own page" ("none": the user acted directly).
+_OWN_FETCH_SITES = {"same-origin", "none"}
+
+
+async def reject_cross_site_writes(request: Request) -> None:
+    """Changes must come from this app's own pages, with or without a body.
+
+    Browsers label every request with `Sec-Fetch-Site`. The SameSite=Lax cookie is still sent
+    from pages the browser counts as the same *site* but a different origin: another port on
+    localhost, a sibling subdomain. Their requests say "same-site" (or "cross-site") and are
+    refused here, even a bodiless POST that `require_json_body` can't catch. A client without
+    the header (curl, the tests, a browser from before 2023) is left to the other checks.
+    """
+    if request.method not in _WRITE_METHODS:
+        return
+    fetch_site = request.headers.get("sec-fetch-site")
+    if fetch_site is not None and fetch_site not in _OWN_FETCH_SITES:
+        raise Forbidden("Changes must come from this app's own pages")
+
+
 async def require_json_body(request: Request) -> None:
     """Mutations with a body must send JSON.
 
     Defence in depth against cross-site form posts (which can't send application/json without
-    a CORS preflight); the SameSite=Lax cookie is the first line.
+    a CORS preflight); the SameSite=Lax cookie and `reject_cross_site_writes` come first.
     """
     if request.method not in _WRITE_METHODS:
         return
