@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { queryKeys } from "./keys";
-import { runningMeetingId, storeMeeting, type MeetingState } from "./meetings";
+import { newestMeeting, runningMeetingId, storeMeeting, type MeetingState } from "./meetings";
 
 const TEAM = "team_lead";
 
@@ -53,6 +53,24 @@ describe("storeMeeting", () => {
     storeMeeting(queryClient, TEAM, ended);
     expect(queryClient.getQueryData(queryKeys.activeMeeting(TEAM))).toBeNull();
     expect(queryClient.getQueryData<MeetingState>(queryKeys.meeting(TEAM, "mt3"))?.status).toBe("ended");
+  });
+});
+
+describe("newestMeeting", () => {
+  it("keeps the state the stream stored while a slower fetch was in flight", () => {
+    const queryClient = new QueryClient();
+    const streamed = state({ section: "ids", server_now: "2026-11-11T15:05:01Z" });
+    storeMeeting(queryClient, TEAM, streamed);
+    const fetched = state({ section: "scorecard", server_now: "2026-11-11T15:05:00Z" });
+    expect(newestMeeting(queryClient, TEAM, fetched)).toBe(streamed);
+  });
+
+  it("takes the fetched state when it is newer, or when nothing is cached", () => {
+    const queryClient = new QueryClient();
+    const fetched = state({ section: "ids", server_now: "2026-11-11T15:05:01Z" });
+    expect(newestMeeting(queryClient, TEAM, fetched)).toBe(fetched);
+    storeMeeting(queryClient, TEAM, state());
+    expect(newestMeeting(queryClient, TEAM, fetched)).toBe(fetched);
   });
 });
 
