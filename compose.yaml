@@ -1,0 +1,72 @@
+# One compose project, one container per concern:
+#   db   - Postgres 16 (data in a named volume)
+#   api  - FastAPI; its entrypoint runs migrations and the (idempotent) seed before starting
+#   web  - Next.js (standalone build)
+#   edge - Caddy, the single origin: /api/* -> api, everything else -> web
+# Open http://localhost:8080 after `docker compose up`.
+name: yet-another-eos
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: eos
+      POSTGRES_PASSWORD: eos
+      POSTGRES_DB: eos
+    ports:
+      # Published on localhost only, for running the API and its tests outside Docker.
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eos -d eos"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ./api
+      target: runtime
+    environment:
+      DATABASE_URL: postgresql+asyncpg://eos:eos@db:5432/eos
+      APP_NOW: ${APP_NOW:-2026-11-11T15:00:00Z}
+      APP_CLOCK: ${APP_CLOCK:-anchored}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-only-insecure-session-secret}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  web:
+    build:
+      context: ./web
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+
+  edge:
+    image: caddy:2-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+volumes:
+  db-data:
