@@ -176,6 +176,9 @@ async def solve_issue(
     issue = await issue_in_team(session, team, issue_id, lock=True)
     if issue.solved_at is not None:
         raise Conflict("This Issue is already solved")
+    if now < issue.created_at:
+        # Only when APP_NOW is set earlier than the data; the database would refuse it anyway.
+        raise Conflict("This Issue was created after the app's current time (APP_NOW)")
     issue.solved_at = now
     issue.resolution_note = note
     issue.version += 1

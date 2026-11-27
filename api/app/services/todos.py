@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.rules import TODO_COMPLETION_TARGET, TodoFacts, is_overdue, todo_completion
-from app.errors import NotFound, ValidationFailed
+from app.errors import Conflict, NotFound, ValidationFailed
 from app.models import Issue, Team, Todo, User
 from app.schemas.common import UserRef
 from app.schemas.todos import Completion, IssueRef, TodoCompletion
@@ -143,6 +143,9 @@ async def set_todo_done(
     todo = await todo_in_team(session, team, todo_id)
     if done:
         if todo.done_at is None:
+            if now < todo.created_at:
+                # Only when APP_NOW is set earlier than the data; the database would refuse it.
+                raise Conflict("This To-Do was created after the app's current time (APP_NOW)")
             todo.done_at = now
     else:
         todo.done_at = None
