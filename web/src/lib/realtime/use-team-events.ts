@@ -1,10 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import type { components } from "@/lib/api/schema";
 import { queryKeys, type TeamResource } from "@/lib/queries/keys";
-
-type MeetingState = components["schemas"]["MeetingState"];
+import { storeMeeting, type MeetingState } from "@/lib/queries/meetings";
 
 /** How the stream to `GET /api/teams/{team_id}/events` is doing. */
 export type ConnectionStatus = "connecting" | "live" | "reconnecting";
@@ -83,10 +81,11 @@ export function useTeamEvents(teamId: string, options?: { enabled?: boolean }): 
         attempts = 0; // the stream is healthy again: back off from scratch next time
         setStatus("live");
         // The loose schema kept every field; the cache expects the full state.
-        queryClient.setQueryData<MeetingState | null>(
-          queryKeys.activeMeeting(teamId),
-          message.meeting as MeetingState | null,
-        );
+        if (message.meeting) {
+          storeMeeting(queryClient, teamId, message.meeting as MeetingState);
+        } else {
+          queryClient.setQueryData<MeetingState | null>(queryKeys.activeMeeting(teamId), null);
+        }
         void queryClient.invalidateQueries({ queryKey: queryKeys.team(teamId) });
       });
 
@@ -104,12 +103,7 @@ export function useTeamEvents(teamId: string, options?: { enabled?: boolean }): 
       source.addEventListener("meeting", (event) => {
         const message = parseMessage(meetingSchema, event.data);
         if (!message) return;
-        const meeting = message.meeting as MeetingState;
-        queryClient.setQueryData<MeetingState | null>(
-          queryKeys.activeMeeting(teamId),
-          meeting.status === "ended" ? null : meeting,
-        );
-        queryClient.setQueryData<MeetingState>(["team", teamId, "meeting", meeting.id], meeting);
+        storeMeeting(queryClient, teamId, message.meeting as MeetingState);
       });
 
       source.addEventListener("resync", (event) => {

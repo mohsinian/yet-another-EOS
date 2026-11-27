@@ -238,8 +238,11 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 - **4.1 GLM:** meeting route per §3 (start/join, agenda + server-time timer with offset, attendees, facilitator controls, section rendering reusing Phase 3 components, Conclude with new To-Dos and ratings, end → summary page, banner on the Team page, connection indicator).
 - **4.2 ME:** two browsers plus a refresh/reconnect test (kill and restart the API mid-meeting, so state comes back from the DB); latency check; readability pass (font sizes, contrast, the over-time state).
 
+- **Status 2026-11-26: ✅ built on `phase-4-meeting` (stacked on Phase 3), live at :8080 for your look.** I wrote the data layer and the server-timed clock myself (`lib/queries/meetings.ts`, `lib/meeting-clock.ts`, 19 unit tests; the browser estimates the server's clock as `server_now` + time passed locally, so a wrong laptop clock doesn't matter) and the route: one URL per meeting, live while it runs, the summary once it ends. Two GLM tasks in parallel built the room and the summary + Team page banner. Three-browser run on a throwaway stack (`eos-qa`, :8081): advance reaches the others in 63–65 ms, end → summary in 236 ms, a refresh and an API restart mid-meeting both come back in the right section with ratings intact. Review fixes: duplicate `h2`s in the meeting (reused cards now drop to `h3`), the "End meeting" icon looked like a checkbox, timer label "0 minutes", summary time range.
+- Found while you reviewed Phase 3: opening the header menus crashed the app (Base UI menu label outside its group; fixed on `phase-3-team-page`). Added error boundaries (`app/error.tsx`, `app/teams/[teamId]/error.tsx`, `app/global-error.tsx`), so a crash now shows "Something went wrong" with Try again instead of a blank page.
+
 ### Phase 5: E2E and one-command tests
-- **5.1 GLM:** `e2e/` Playwright project and the two-browser test (§4), `compose.test.yaml` (tmpfs Postgres, api-tests service, app stack, e2e service), `scripts/test.sh` + `make test` (exit code reflects all suites; always tears down; copies `playwright-report` and traces out).
+- **5.1 GLM:** `e2e/` Playwright project and the two-browser test (§4) — it switches teams through the header menu (the Phase 3 crash went unnoticed because nothing opened it), `compose.test.yaml` (tmpfs Postgres, api-tests service, app stack, e2e service), `scripts/test.sh` + `make test` (exit code reflects all suites; always tears down; copies `playwright-report` and traces out).
 - **5.2 ME:** run `make test` from a fresh clone; commit a failure trace to `docs/artifacts/`; write `docs/testing.md` (fixture and clock strategy).
 
 ### Phase 6: Hardening  *(ME)*
@@ -309,7 +312,7 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 | Mon 23 | Phase 0 ✅ |
 | Tue 24 | Phase 1 ✅ (awaiting your review), Phase 2 ✅ built overnight (awaiting your review) |
 | Wed 25 | Phase 3 ✅ built (awaiting your look in the browser), start Phase 4 (Meeting page) |
-| Thu 26 | Finish Phase 4, Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
+| Thu 26 | Phase 4 ✅ built (live at :8080 for your look); Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
 | Fri 27 | Phase 7 (bonus, time-boxed), Phase 8 docs |
 | Sat 28 | Buffer, you record the video, submit Saturday evening (hard stop Sun 10:59 your time) |
 

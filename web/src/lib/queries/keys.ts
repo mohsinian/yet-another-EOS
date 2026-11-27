@@ -32,6 +32,11 @@ export const queryKeys = {
   rocks: (teamId: string) => ["team", teamId, "rocks"] as const,
   /** The team's running meeting, or null when none is running. */
   activeMeeting: (teamId: string) => ["team", teamId, "meeting", "active"] as const,
+  /** One meeting's state, running or ended (meeting ids are never "active"). */
+  meeting: (teamId: string, meetingId: string) => ["team", teamId, "meeting", meetingId] as const,
+  /** The frozen summary of an ended meeting. */
+  meetingSummary: (teamId: string, meetingId: string) =>
+    ["team", teamId, "meeting", meetingId, "summary"] as const,
   /** Prefix for one live resource, as named by the SSE `invalidate` event. */
   resource: (teamId: string, resource: TeamResource) => ["team", teamId, resource] as const,
 } as const;
