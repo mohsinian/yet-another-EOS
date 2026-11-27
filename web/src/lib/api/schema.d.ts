@@ -408,7 +408,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End the meeting and freeze its summary (facilitator only) */
+        /** End the meeting and freeze its summary (facilitator or admin) */
         post: operations["endMeeting"];
         delete?: never;
         options?: never;

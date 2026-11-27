@@ -1,7 +1,10 @@
 """Issues: list order, create, priority (If-Match), solve, team scoping, and To-Dos from one."""
 
+from datetime import UTC, datetime
+
 import httpx
 
+from app.clock import FixedClock
 from tests.helpers import assert_error
 
 
@@ -120,6 +123,19 @@ async def test_solve_stores_the_stripped_note_and_moves_the_issue(client_as):
 
     assert "i1" in await ids(client, "solved")
     assert "i1" not in await ids(client)
+
+
+async def test_solving_an_issue_created_after_app_now_is_a_clear_conflict(
+    client_as, clock: FixedClock
+):
+    # The week-flip APP_NOW (Mon 2026-11-09 05:59:59 UTC) is before seeded i5 was created.
+    clock.set(datetime(2026, 11, 9, 5, 59, 59, tzinfo=UTC))
+    client = await client_as("u2")
+    response = await client.post(
+        "/api/teams/team_lead/issues/i5/solve", json={"resolution_note": "Done"}
+    )
+    assert_error(response, 409, "conflict")
+    assert "APP_NOW" in response.json()["error"]["message"]
 
 
 async def test_solve_rejects_empty_notes(client_as):

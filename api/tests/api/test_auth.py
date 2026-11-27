@@ -96,6 +96,31 @@ async def test_mutations_must_send_json(client):
     assert_error(response, 415, "unsupported_media_type")
 
 
+@pytest.mark.parametrize("fetch_site", ["same-site", "cross-site"])
+async def test_writes_from_another_site_are_refused_even_without_a_body(client, fetch_site):
+    # A page on another localhost port is "same-site": SameSite=Lax still sends the cookie,
+    # and a bodiless POST (start, join, advance, end a meeting) skips the JSON rule.
+    await login(client, "u2")
+    response = await client.post(
+        "/api/teams/team_lead/meetings", headers={"sec-fetch-site": fetch_site}
+    )
+    assert_error(response, 403, "forbidden")
+    assert (await client.get("/api/teams/team_lead/meetings/active")).json() is None
+
+
+@pytest.mark.parametrize("fetch_site", ["same-origin", None])
+async def test_writes_from_the_app_itself_or_a_non_browser_client_pass(client, fetch_site):
+    headers = {"sec-fetch-site": fetch_site} if fetch_site else {}
+    response = await client.post("/api/auth/login", json={"user_id": "u2"}, headers=headers)
+    assert response.status_code == 200, response.text
+
+
+async def test_reads_from_another_site_are_not_refused(client):
+    await login(client, "u2")
+    response = await client.get("/api/me", headers={"sec-fetch-site": "cross-site"})
+    assert response.status_code == 200, response.text
+
+
 async def test_logout_clears_the_cookie(client):
     await login(client, "u2")
     response = await client.post("/api/auth/logout")

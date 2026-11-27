@@ -2003,7 +2003,7 @@
         "tags": [
           "meetings"
         ],
-        "summary": "End the meeting and freeze its summary (facilitator only)",
+        "summary": "End the meeting and freeze its summary (facilitator or admin)",
         "operationId": "endMeeting",
         "parameters": [
           {

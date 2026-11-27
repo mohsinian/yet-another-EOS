@@ -1,5 +1,7 @@
 """To-Dos: open/done/all lists, created_since, completion rate, and done/undo."""
 
+from datetime import UTC, datetime
+
 import httpx
 
 from app.clock import FixedClock
@@ -98,6 +100,16 @@ async def test_marking_done_keeps_the_first_done_time(client_as, clock: FixedClo
     clock.advance(minutes=1)
     again = await client.patch(url, json={"done": True})
     assert again.json()["done_at"] == "2026-11-11T15:00:00Z"
+
+
+async def test_marking_done_a_todo_created_after_app_now_is_a_clear_conflict(
+    client_as, clock: FixedClock
+):
+    clock.set(datetime(2026, 10, 25, 20, 59, tzinfo=UTC))  # t12 was created at 21:00
+    client = await client_as("u2")
+    response = await client.patch("/api/teams/team_lead/todos/t12", json={"done": True})
+    assert_error(response, 409, "conflict")
+    assert "APP_NOW" in response.json()["error"]["message"]
 
 
 async def test_undoing_clears_done_at_and_overdue_returns(client_as):

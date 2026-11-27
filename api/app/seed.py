@@ -1,7 +1,7 @@
-"""Idempotent seed loader: `python -m app.seed [--reset] [--path PATH]` (run from api/).
+"""Seed loader: `python -m app.seed [--reset] [--path PATH]` (run from api/).
 
-It inserts whatever is missing from seed.json and never touches rows that are already
-there, so it is safe to run on every start. `--reset` empties the domain tables first.
+It loads seed.json into an empty database and leaves a database that already has data
+alone, so it is safe to run on every start. `--reset` empties the domain tables first.
 
 All output goes to stderr: stdout stays clean for commands that print JSON.
 """
@@ -226,14 +226,19 @@ async def truncate_all(session: AsyncSession) -> None:
 async def apply_seed(
     session: AsyncSession, seed: SeedData, *, reset: bool = False
 ) -> dict[str, int]:
-    """Insert every seed row that is not there yet; returns the count per table.
+    """Load the seed into an empty database; returns the rows inserted per table.
 
-    `reset=True` empties the domain tables first (`truncate_all`). Afterwards each id
-    sequence continues after the seeded ids, so new rows never reuse one.
+    A database that already has data is left alone (every count 0). The API runs this on
+    every start, and putting back a seeded row a user has since deleted (clearing a score
+    deletes its row) would quietly undo their change.
+    `reset=True` empties the domain tables first (`truncate_all`) and always loads.
+    Afterwards each id sequence continues after the seeded ids, so new rows never reuse one.
     Does not commit: the caller owns the transaction.
     """
     if reset:
         await truncate_all(session)
+    elif await _has_data(session):
+        return dict.fromkeys(INSERT_ORDER, 0)
     rows = _rows(seed)
     inserted = {
         table: await _insert_missing(session, Base.metadata.tables[table], rows[table])
@@ -255,6 +260,11 @@ async def apply_seed(
     # does when it ends, so later edits can't change them.
     await freeze_missing_summaries(session)
     return inserted
+
+
+async def _has_data(session: AsyncSession) -> bool:
+    """True once the database holds a company: it was seeded before (and may be in use)."""
+    return bool(await session.scalar(text("SELECT EXISTS (SELECT 1 FROM companies)")))
 
 
 def _rows(seed: SeedData) -> dict[str, list[dict[str, Any]]]:
@@ -403,7 +413,8 @@ async def _load(path: Path | None, reset: bool) -> dict[str, int]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m app.seed", description="Load seed.json; rows that exist are left alone."
+        prog="python -m app.seed",
+        description="Load seed.json into an empty database; a database with data is left alone.",
     )
     parser.add_argument("--reset", action="store_true", help="empty every domain table first")
     parser.add_argument(
@@ -415,6 +426,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, SQLAlchemyError, ValueError) as exc:
         print(f"seed: failed: {exc}", file=sys.stderr)
         return 1
+    if not args.reset and sum(inserted.values()) == 0:
+        print(
+            "seed: the database already has data; left it alone (--reset reloads)", file=sys.stderr
+        )
+        return 0
     per_table = ", ".join(f"{table} {count}" for table, count in inserted.items())
     print(f"seed: inserted {sum(inserted.values())} rows ({per_table})", file=sys.stderr)
     return 0

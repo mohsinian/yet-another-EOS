@@ -20,7 +20,7 @@ export type MeetingSummary = components["schemas"]["MeetingSummary"];
 export function storeMeeting(queryClient: QueryClient, teamId: string, meeting: MeetingState) {
   const key = queryKeys.meeting(teamId, meeting.id);
   const cached = queryClient.getQueryData<MeetingState>(key);
-  if (cached && Date.parse(cached.server_now) > Date.parse(meeting.server_now)) return;
+  if (cached && isOlder(meeting, cached)) return;
 
   queryClient.setQueryData<MeetingState>(key, meeting);
   queryClient.setQueryData<MeetingState | null>(queryKeys.activeMeeting(teamId), (current) => {
@@ -30,8 +30,27 @@ export function storeMeeting(queryClient: QueryClient, teamId: string, meeting: 
   });
 }
 
+function isOlder(meeting: MeetingState, than: MeetingState) {
+  return Date.parse(meeting.server_now) < Date.parse(than.server_now);
+}
+
+/**
+ * A fetched state can be older than one the SSE stream stored while the request was
+ * in flight: the server answered the GET just before the facilitator advanced, but
+ * the event got here first. Keep whichever is newer, so a refetch never moves a
+ * browser back a section (or brings back a meeting that has ended).
+ *
+ * Keeping the cached state resets its `dataUpdatedAt` a little late, which holds
+ * the timer back by at most this request's round trip, until the next state.
+ */
+export function newestMeeting(queryClient: QueryClient, teamId: string, fetched: MeetingState) {
+  const cached = queryClient.getQueryData<MeetingState>(queryKeys.meeting(teamId, fetched.id));
+  return cached && isOlder(fetched, cached) ? cached : fetched;
+}
+
 /** The team's running meeting, or null when none is (`GET …/meetings/active`). */
 export function useActiveMeeting(teamId: string, options?: { enabled?: boolean }) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.activeMeeting(teamId),
     queryFn: async () => {
@@ -42,7 +61,10 @@ export function useActiveMeeting(teamId: string, options?: { enabled?: boolean }
       );
       // The only success status is 200 and its body is `MeetingState | null`;
       // unwrapResponse's NonNullable hides that null, so widen it back here.
-      return data as MeetingState | null;
+      const fetched = data as MeetingState | null;
+      if (fetched === null) return null;
+      const latest = newestMeeting(queryClient, teamId, fetched);
+      return latest.status === "ended" ? null : latest;
     },
     enabled: options?.enabled ?? true,
   });
@@ -54,13 +76,18 @@ export function useActiveMeeting(teamId: string, options?: { enabled?: boolean }
  * timer needs (see `lib/meeting-clock.ts`).
  */
 export function useMeeting(teamId: string, meetingId: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: queryKeys.meeting(teamId, meetingId),
-    queryFn: () =>
-      unwrap(
-        client.GET("/api/teams/{team_id}/meetings/{meeting_id}", {
-          params: { path: { team_id: teamId, meeting_id: meetingId } },
-        }),
+    queryFn: async () =>
+      newestMeeting(
+        queryClient,
+        teamId,
+        await unwrap(
+          client.GET("/api/teams/{team_id}/meetings/{meeting_id}", {
+            params: { path: { team_id: teamId, meeting_id: meetingId } },
+          }),
+        ),
       ),
   });
 }

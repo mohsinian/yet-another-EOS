@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Issue, Measurable, Score, Todo
-from app.seed import apply_seed, read_seed
+from app.seed import apply_seed, read_seed, truncate_all
 
 EXPECTED_COUNTS = {
     "companies": 1,
@@ -41,6 +41,25 @@ async def test_seeded_row_counts(session: AsyncSession) -> None:
 async def test_seeding_again_inserts_nothing(session: AsyncSession) -> None:
     inserted = await apply_seed(session, read_seed())
     assert set(inserted.values()) == {0}
+    assert await all_counts(session) == EXPECTED_COUNTS
+
+
+async def test_a_plain_seed_does_not_bring_back_a_deleted_row(session: AsyncSession) -> None:
+    # Clearing a score deletes its row, and the API runs the seed on every start.
+    await session.execute(
+        text("DELETE FROM scores WHERE measurable_id = 'm1' AND week_start = '2026-11-02'")
+    )
+
+    inserted = await apply_seed(session, read_seed())
+
+    assert set(inserted.values()) == {0}
+    assert await session.get(Score, ("m1", date(2026, 11, 2))) is None
+
+
+async def test_a_plain_seed_fills_an_empty_database(session: AsyncSession) -> None:
+    await truncate_all(session)
+
+    assert await apply_seed(session, read_seed()) == EXPECTED_COUNTS
     assert await all_counts(session) == EXPECTED_COUNTS
 
 

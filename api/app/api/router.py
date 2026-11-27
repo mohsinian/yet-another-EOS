@@ -1,14 +1,18 @@
 """The /api router: every route group is included here, in one plain list.
 
-`require_json_body` runs before every route: a mutation that carries a body must send JSON.
+Two checks run before every route: a mutation must come from this app's own pages
+(`reject_cross_site_writes`), and one that carries a body must send JSON (`require_json_body`).
 """
 
 from fastapi import APIRouter, Depends
 
 from app.api.routes import auth, events, health, issues, meetings, rocks, scorecard, teams, todos
-from app.deps import require_json_body
+from app.deps import reject_cross_site_writes, require_json_body
 
-api_router = APIRouter(prefix="/api", dependencies=[Depends(require_json_body)])
+api_router = APIRouter(
+    prefix="/api",
+    dependencies=[Depends(reject_cross_site_writes), Depends(require_json_body)],
+)
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(teams.router)
