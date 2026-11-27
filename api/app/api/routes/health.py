@@ -19,6 +19,8 @@ UNAVAILABLE = ErrorBody(code="unavailable", message="Database unreachable")
 
 @router.get(
     "/health",
+    operation_id="getHealth",
+    summary="Liveness and the app clock",
     response_model=Health,
     responses={503: {"model": ErrorResponse, "description": "Database unreachable"}},
 )

@@ -10,6 +10,7 @@ from app.clock import Clock, FixedClock, load_anchored_clock
 from app.config import Settings, get_settings
 from app.db import make_engine, make_sessionmaker
 from app.errors import register_error_handlers
+from app.realtime.broker import Broker
 
 
 def create_app(settings: Settings | None = None, *, clock: Clock | None = None) -> FastAPI:
@@ -27,7 +28,12 @@ def create_app(settings: Settings | None = None, *, clock: Clock | None = None) 
             app.state.clock = FixedClock(app.state.settings.app_now)
         else:
             app.state.clock = await load_anchored_clock(engine, app.state.settings.app_now)
+        app.state.broker = Broker(
+            app.state.settings.database_url, app.state.sessionmaker, app.state.clock
+        )
+        await app.state.broker.start()
         yield
+        await app.state.broker.stop()  # before the engine goes away
         await engine.dispose()
 
     app = FastAPI(
