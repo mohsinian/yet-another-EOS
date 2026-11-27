@@ -142,7 +142,7 @@ async def rate(
 @router.post(
     "/teams/{team_id}/meetings/{meeting_id}/end",
     operation_id="endMeeting",
-    summary="End the meeting and freeze its summary (facilitator only)",
+    summary="End the meeting and freeze its summary (facilitator or admin)",
     responses=MEETING_ERRORS,
 )
 async def end(
