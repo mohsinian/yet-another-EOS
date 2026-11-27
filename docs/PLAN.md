@@ -232,6 +232,8 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
   Polish backlog from Phase 1 screenshots: on `/login` the role badges don't line up in a column (team names vary in width); use a fixed-width team column or put team names under the user's name.
 - **3.2 ME:** drive the real app as u1 (admin), u2 (member of two teams), u5 (observer), u6 (sales). Check the journey's "before the meeting" steps, two browsers for live invalidation, and fix the UX. Run `break-ui` on the Scorecard and Issues (long titles, empty lists, huge values) and `review-animations` on whatever motion exists.
 
+- **Status 2026-11-25: ✅ built on `phase-3-team-page`, waiting for your look in the browser.** Three GLM tasks (data layer, then Scorecard + Rocks and Issues + To-Dos in parallel; glm-5.4 was overloaded so glm-5.3-flash ran all three). Before the UI started I added the shared section frame, the live-change highlight and the page frame myself. Review fixes: the invalid-score bubble never appeared and was clipped at the edge; "Use mine" showed the old priority; denser Issue rows; all 13 weeks fit at 1440 px. Checked in two browsers with Playwright (Docker image, since WSL lacks Chromium's libraries): a score typed in one browser shows in the other in 190 ms, a new Issue in 138 ms. Found on the way: the API container was 27 h old (missing the `no-transform` fix), so the Next dev proxy gzip-buffered SSE; rebuilt.
+
 ### Phase 4: Meeting page
 - **4.1 GLM:** meeting route per §3 (start/join, agenda + server-time timer with offset, attendees, facilitator controls, section rendering reusing Phase 3 components, Conclude with new To-Dos and ratings, end → summary page, banner on the Team page, connection indicator).
 - **4.2 ME:** two browsers plus a refresh/reconnect test (kill and restart the API mid-meeting, so state comes back from the DB); latency check; readability pass (font sizes, contrast, the over-time state).
@@ -306,7 +308,7 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 |---|---|
 | Mon 23 | Phase 0 ✅ |
 | Tue 24 | Phase 1 ✅ (awaiting your review), Phase 2 ✅ built overnight (awaiting your review) |
-| Wed 25 | Finish Phase 2, Phase 3 (Team page), start Phase 4 (Meeting page) |
+| Wed 25 | Phase 3 ✅ built (awaiting your look in the browser), start Phase 4 (Meeting page) |
 | Thu 26 | Finish Phase 4, Phase 5 (E2E + one-command tests), Phase 6 (hardening) |
 | Fri 27 | Phase 7 (bonus, time-boxed), Phase 8 docs |
 | Sat 28 | Buffer, you record the video, submit Saturday evening (hard stop Sun 10:59 your time) |

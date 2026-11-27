@@ -1,0 +1,3 @@
+# glm-fleet task list for Phase 3 UI (paths are relative to this file); run after 3a is merged
+scorecard-rocks: @phase-3b-scorecard-rocks.md
+issues-todos: @phase-3c-issues-todos.md
