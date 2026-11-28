@@ -20,7 +20,7 @@ Every error has one shape (`details` is added when there is more to say):
 | Status | `code` | When |
 |---|---|---|
 | 401 | `unauthenticated` | No valid session cookie |
-| 403 | `forbidden` | Not allowed: another team (non-admins get 403 whether or not the team exists), an Observer writing, a non-facilitator advancing, a write from another site |
+| 403 | `forbidden` | Not allowed: another team (non-admins get 403 whether or not the team exists), an Observer writing, a non-facilitator advancing or ending the meeting (admins included), a write from another site |
 | 404 | `not_found` | An id that isn't in this team |
 | 409 | `conflict` | The state changed: Issue already solved, a meeting already running (`details.meeting_id` names it), a section already advanced |
 | 412 | `precondition_failed` | `If-Match` is stale; `details.current` holds the current value |
@@ -37,8 +37,7 @@ Roles come from the seed: **Admin** (every team in the company), **Team Member**
 | Team reader (Admin, or member) | every `GET /api/teams/{team_id}/…`, the event stream, and `POST …/meetings/{id}/join` (Observers can attend) |
 | Team writer (reader, not Observer) | every other `POST`, `PUT`, `PATCH` |
 | Admin only | `GET …/audit` (the activity log) |
-| Facilitator only | `POST …/meetings/{id}/advance` |
-| Facilitator or Admin | `POST …/meetings/{id}/end` |
+| Facilitator only | `POST …/meetings/{id}/advance` and `…/end` |
 | Attendee who isn't an Observer | `PUT …/meetings/{id}/rating` (only in Conclude) |
 
 ## Endpoints
@@ -53,7 +52,7 @@ All team routes start with `/api/teams/{team_id}`.
 | `POST /measurables/{m}/scores/{week_start}/issue` | Make it an Issue: **201** created, **200** it already existed (same id), 422 if the cell isn't off track |
 | `POST /rocks/{rock_id}/issue` | Make it an Issue from an off-track Rock (201 / 200 / 422) |
 | `POST /todos/{todo_id}/issue` | Make it an Issue from an overdue To-Do (201 / 200 / 422) |
-| `GET /issues?status=open\|solved` | Open Issues in Issue order (priority 1→5, then oldest, no priority last), or solved newest first |
+| `GET /issues?status=open\|solved` | Open Issues in Issue order (priority 5 first down to 1, oldest first within a priority, no priority last), or solved newest first |
 | `POST /issues` | `{"title", "priority"?}`; the owner is the caller |
 | `PATCH /issues/{i}` | `{"priority": 1..5 \| null}`. Optional `If-Match` |
 | `POST /issues/{i}/solve` | `{"resolution_note"}` (required) |

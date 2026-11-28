@@ -2209,7 +2209,7 @@
         "tags": [
           "meetings"
         ],
-        "summary": "End the meeting and freeze its summary (facilitator or admin)",
+        "summary": "End the meeting and freeze its summary (facilitator only)",
         "operationId": "endMeeting",
         "parameters": [
           {

@@ -56,9 +56,6 @@ export function EndMeetingDialog({ team, meeting, open, onOpenChange }: EndMeeti
             Everyone moves to the summary, and ratings can&apos;t change after this.{" "}
             {meeting.ratings.length} of {raters} attendees have rated.
             {meeting.section !== "conclude" && <> You&apos;re ending early, in {sectionTitle}.</>}
-            {meeting.facilitator.id !== team.viewer.id && (
-              <> {meeting.facilitator.name} is facilitating; you&apos;re ending it as an admin.</>
-            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
