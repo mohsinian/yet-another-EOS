@@ -1,0 +1,2 @@
+# glm-fleet task list for Phase 7a (paths are relative to this file)
+issue-sources: @phase-7a-issue-from-rock-todo.md
