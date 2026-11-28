@@ -92,17 +92,27 @@ export default function ActivityPage() {
     );
   }
 
-  return <ActivityList teamId={teamId} teamName={team.data.name} timezone={team.data.context.timezone} />;
+  return (
+    <ActivityList
+      teamId={teamId}
+      teamName={team.data.name}
+      timezone={team.data.context.timezone}
+      today={team.data.context.today}
+    />
+  );
 }
 
 function ActivityList({
   teamId,
   teamName,
   timezone,
+  today,
 }: {
   teamId: string;
   teamName: string;
   timezone: string;
+  /** The company's date today, so day headings name the year only when it isn't this one. */
+  today: string;
 }) {
   const activity = useActivity(teamId);
 
@@ -155,7 +165,7 @@ function ActivityList({
               {days.map(([day, events]) => (
                 <section key={day} className="not-last:border-b">
                   <h2 className="px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground">
-                    {formatPlainDate(day, { weekday: true })}
+                    {formatPlainDate(day, { weekday: true, year: day.slice(0, 4) !== today.slice(0, 4) })}
                   </h2>
                   <ul className="divide-y">
                     {events.map((event) => (

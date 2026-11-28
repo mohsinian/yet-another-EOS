@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { queryKeys, type TeamResource } from "@/lib/queries/keys";
 import { storeMeeting, type MeetingState } from "@/lib/queries/meetings";
+import { refreshActivity } from "@/lib/queries/audit";
 
 /** How the stream to `GET /api/teams/{team_id}/events` is doing. */
 export type ConnectionStatus = "connecting" | "live" | "reconnecting";
@@ -98,9 +99,8 @@ export function useTeamEvents(teamId: string, options?: { enabled?: boolean }): 
           if (!resource) continue;
           void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, resource) });
         }
-        // Every recorded change is also an audit event. Cheap: only an open
-        // Activity page has this query.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.activity(teamId) });
+        // Every recorded change is also an audit event (no-op unless an Activity page is open).
+        void refreshActivity(queryClient, teamId).catch(() => undefined);
       });
 
       source.addEventListener("meeting", (event) => {
@@ -108,7 +108,8 @@ export function useTeamEvents(teamId: string, options?: { enabled?: boolean }): 
         if (!message) return;
         storeMeeting(queryClient, teamId, message.meeting as MeetingState);
         // Meeting changes are recorded too (started, joined, advanced, rated, ended).
-        void queryClient.invalidateQueries({ queryKey: queryKeys.activity(teamId) });
+        // A failed refresh is harmless: the next change or a reload catches up.
+        void refreshActivity(queryClient, teamId).catch(() => undefined);
       });
 
       source.addEventListener("resync", (event) => {
