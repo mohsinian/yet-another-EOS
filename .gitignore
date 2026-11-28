@@ -41,3 +41,7 @@ e2e/out/
 # Duplicate skill installs made by `npx skills` (the committed copy Claude Code reads is .claude/skills)
 .agents/
 .zcode/
+
+# Claude Code permission settings stay local (they are tool allowlists for this machine, not project code)
+.claude/settings.json
+.claude/settings.local.json
