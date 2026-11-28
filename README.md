@@ -2,7 +2,7 @@
 
 A Level 10 Meeting app in the style of Ninety's EOS edition. Each team gets one page for its weekly Scorecard, Rocks, To-Dos and Issues, and runs its weekly meeting live across browsers.
 
-[Decision record](DECISIONS.md) · [API](docs/api.md) · [Testing](docs/testing.md) · [Supporting 1,000 companies](docs/scaling.md)
+[Decision record](DECISIONS.md) · [API](docs/api.md) · [Testing](docs/testing.md) · [Supporting 1,000 companies (design note)](docs/scaling.md)
 
 ## Run it
 Needs Docker with Compose v2.
@@ -37,7 +37,7 @@ Without make: `docker compose run --rm -T -e APP_NOW=… api python -m app.cli r
 ## What's in it
 - **Team page:** a 13-week Scorecard (type a score, Enter; off-track cells offer **Make it an Issue**), Issues in meeting order (priority, solve with a note, add To-Dos), To-Dos with overdue flags and last week's completion rate, and the quarter's Rocks with computed status and progress. Every change appears in the other browsers within about a second.
 - **Level 10 Meeting:** start, join, Scorecard (5 min) → IDS (60 min) → Conclude (10 min) with a server-owned timer, ratings with a live average, and a summary that is frozen when the meeting ends.
-- **Bonus:** lost-update protection for scores and Issue priority (a stale save shows the newer value instead of overwriting it); Make it an Issue from an off-track Rock or an overdue To-Do, with the same no-duplicates rule; [a note on supporting 1,000 companies](docs/scaling.md).
+- **Bonus:** lost-update protection for scores and Issue priority (a stale save shows the newer value instead of overwriting it); Make it an Issue from an off-track Rock or an overdue To-Do, with the same no-duplicates rule; [a design note (not built) on supporting 1,000 companies](docs/scaling.md).
 - **Stack:** Next.js 16, TypeScript, shadcn/ui, Tailwind 4, TanStack Query, types generated from the API's OpenAPI · FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic 2 · Postgres 16 · Caddy as the one origin (`/api` → API, the rest → web), so the cookie and the event stream need no CORS.
 
 ## Assumptions
@@ -53,7 +53,7 @@ Without make: `docker compose run --rm -T -e APP_NOW=… api python -m app.cli r
 
 ## Known limitations
 - Sign-in is the seeded user switcher. `SESSION_SECRET` has a development default (set your own in `.env`), and sessions can't be revoked before they expire (7 days); an open live stream isn't re-checked after it starts.
-- One Postgres serves both the data and the event fan-out (`LISTEN/NOTIFY`). That is right for this size; [docs/scaling.md](docs/scaling.md) covers what changes for 1,000 companies.
+- One Postgres serves both the data and the event fan-out (`LISTEN/NOTIFY`). That is right for this size; the design note [docs/scaling.md](docs/scaling.md) covers what would change for 1,000 companies.
 - The end-to-end test runs in Chromium only. The layout works on phones, but the Scorecard's pinned columns take much of a small screen.
 - Out of scope per the brief: editing teams, users, Measurables or Rocks; a meeting history page (an ended meeting's summary is at its own URL).
 
