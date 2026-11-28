@@ -20,6 +20,7 @@ from app.schemas.common import UserRef
 from app.schemas.issues import Issue as IssueOut
 from app.schemas.todos import Completion, IssueRef, TodoCompletion
 from app.schemas.todos import Todo as TodoOut
+from app.services import audit
 from app.services.events import publish_invalidate
 from app.services.issues import issue_views, make_source_issue_once, source_issue_title
 from app.services.teams import team_time_context
@@ -148,11 +149,12 @@ async def todo_completion_for_week(
 
 
 async def set_todo_done(
-    session: AsyncSession, team: Team, todo_id: str, done: bool, now: datetime
+    session: AsyncSession, team: Team, user: User, todo_id: str, done: bool, now: datetime
 ) -> TodoOut:
     """Mark done (keeping the original done time if it was already done) or undo."""
     ctx = await team_time_context(session, team, now)
     todo = await todo_in_team(session, team, todo_id)
+    was_done = todo.done_at is not None
     if done:
         if todo.done_at is None:
             if now < todo.created_at:
@@ -162,6 +164,17 @@ async def set_todo_done(
     else:
         todo.done_at = None
     await session.flush()
+    if done != was_done:  # an unchanged To-Do records nothing
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="todo.done" if done else "todo.reopened",
+            target_type="todo",
+            target_id=todo.id,
+            details={"title": todo.title},
+        )
     await publish_invalidate(session, team.id, "todos")
     return (await todo_views(session, [todo], ctx.today))[0]
 
@@ -187,5 +200,19 @@ async def make_issue_from_todo(
         source_criteria=(Issue.source_todo_id == todo.id,),
     )
     if created:
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="issue.created",
+            target_type="issue",
+            target_id=issue.id,
+            details={
+                "title": issue.title,
+                "priority": issue.priority,
+                "source": {"kind": "todo", "todo_id": todo.id, "todo_title": todo.title},
+            },
+        )
         await publish_invalidate(session, team.id, "issues", "todos")
     return (await issue_views(session, [issue]))[0], created

@@ -6,7 +6,18 @@ Two checks run before every route: a mutation must come from this app's own page
 
 from fastapi import APIRouter, Depends
 
-from app.api.routes import auth, events, health, issues, meetings, rocks, scorecard, teams, todos
+from app.api.routes import (
+    audit,
+    auth,
+    events,
+    health,
+    issues,
+    meetings,
+    rocks,
+    scorecard,
+    teams,
+    todos,
+)
 from app.deps import reject_cross_site_writes, require_json_body
 
 api_router = APIRouter(
@@ -21,4 +32,5 @@ api_router.include_router(issues.router)
 api_router.include_router(todos.router)
 api_router.include_router(rocks.router)
 api_router.include_router(meetings.router)
+api_router.include_router(audit.router)
 api_router.include_router(events.router)

@@ -15,6 +15,7 @@ from app.schemas.common import UserRef
 from app.schemas.issues import Issue as IssueOut
 from app.schemas.rocks import Milestone as MilestoneOut
 from app.schemas.rocks import Rock as RockOut
+from app.services import audit
 from app.services.events import publish_invalidate
 from app.services.issues import issue_views, make_source_issue_once, source_issue_title
 from app.services.teams import team_time_context
@@ -116,5 +117,19 @@ async def make_issue_from_rock(
         source_criteria=(Issue.source_rock_id == rock.id,),
     )
     if created:
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="issue.created",
+            target_type="issue",
+            target_id=issue.id,
+            details={
+                "title": issue.title,
+                "priority": issue.priority,
+                "source": {"kind": "rock", "rock_id": rock.id, "rock_title": rock.title},
+            },
+        )
         await publish_invalidate(session, team.id, "issues", "rocks")
     return (await issue_views(session, [issue]))[0], created

@@ -1,6 +1,7 @@
 "use client";
 
-import { EyeIcon } from "lucide-react";
+import { EyeIcon, HistoryIcon } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { IssuesSection } from "@/components/team/issues-section";
 import { MeetingBanner } from "@/components/team/meeting-banner";
@@ -9,9 +10,11 @@ import { ScorecardSection } from "@/components/team/scorecard-section";
 import { PageFrame, TeamLoadError } from "@/components/team/team-access";
 import { TodosSection } from "@/components/team/todos-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPlainDate, timeZoneLabel } from "@/lib/format";
 import { useTeam } from "@/lib/queries/team";
+import { activityPath } from "@/lib/routes";
 
 /**
  * The Team page: Scorecard, Issues, To-Dos and Rocks for one team.
@@ -50,7 +53,18 @@ export default function TeamPage() {
             {timeZoneLabel(context.timezone)}
           </p>
         </div>
-        <MeetingBanner teamId={teamId} />
+        <div className="flex flex-wrap items-center gap-2">
+          {viewer.role === "admin" && (
+            <Link
+              href={activityPath(teamId)}
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              <HistoryIcon aria-hidden="true" />
+              Activity
+            </Link>
+          )}
+          <MeetingBanner teamId={teamId} />
+        </div>
       </div>
 
       {!viewer.can_write && (

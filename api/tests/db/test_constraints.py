@@ -6,8 +6,10 @@ from typing import Any
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.seed import truncate_all
 
 NOW = datetime(2026, 11, 11, 15, 0, tzinfo=UTC)
 MONDAY = date(2026, 11, 9)
@@ -302,3 +304,59 @@ async def test_new_rows_continue_the_seed_ids(session: AsyncSession) -> None:
         {"now": NOW},
     )
     assert (issue_id, todo_id, meeting_id) == ("i10", "t42", "mt3")
+
+
+# ------------------------------------------------------------------------- audit events
+
+AUDIT_SQL = """
+    INSERT INTO audit_events (team_id, actor_id, at, action, target_type, target_id, details)
+    VALUES (:team_id, :actor_id, :at, :action, :target_type, :target_id, :details)
+"""
+
+
+def audit_event(**overrides: Any) -> dict[str, Any]:
+    """Parameters of a valid team_lead event by u2, with any field overridden.
+
+    The id is left out: it is GENERATED ALWAYS, so only the database can assign it.
+    """
+    params: dict[str, Any] = {
+        "team_id": "team_lead",
+        "actor_id": "u2",
+        "at": NOW,
+        "action": "score.set",
+        "target_type": "score",
+        "target_id": "m1:2026-11-09",
+        "details": "{}",
+    }
+    params.update(overrides)
+    return params
+
+
+async def test_audit_event_shape_is_checked(session: AsyncSession) -> None:
+    await rejected(session, AUDIT_SQL, **audit_event(action="ScoreSet"))  # not ^[a-z]+\.[a-z_]+$
+    await rejected(session, AUDIT_SQL, **audit_event(action="score"))  # no dot, no kind shape
+    await rejected(session, AUDIT_SQL, **audit_event(target_type="rock"))  # not an audited kind
+    await rejected(session, AUDIT_SQL, **audit_event(target_id="   "))  # a blank target
+    await accepted(session, AUDIT_SQL, **audit_event())  # details default to {}
+    await accepted(
+        session,
+        AUDIT_SQL,
+        **audit_event(action="issue.priority_set", target_type="issue", target_id="i1"),
+    )
+
+
+async def test_audit_events_refuse_update_and_delete(session: AsyncSession) -> None:
+    await accepted(session, AUDIT_SQL, **audit_event())
+    for statement in ("UPDATE audit_events SET action = 'x.y'", "DELETE FROM audit_events"):
+        with pytest.raises(DBAPIError) as error:
+            async with session.begin_nested():  # SAVEPOINT, so the session stays usable
+                await session.execute(text(statement))
+        assert "append-only" in str(error.value.orig)
+
+
+async def test_truncate_all_empties_audit_events(session: AsyncSession) -> None:
+    """`make reset` clears history too: the append-only trigger fires no TRUNCATE trigger."""
+    await accepted(session, AUDIT_SQL, **audit_event())
+    assert await session.scalar(text("SELECT count(*) FROM audit_events")) == 1
+    await truncate_all(session)
+    assert await session.scalar(text("SELECT count(*) FROM audit_events")) == 0

@@ -26,6 +26,7 @@ from app.schemas.issues import Issue as IssueOut
 from app.schemas.issues import IssueCreate, RockIssueSource, ScorecardIssueSource, TodoIssueSource
 from app.schemas.todos import Todo as TodoOut
 from app.schemas.todos import TodoCreate
+from app.services import audit
 from app.services.events import publish_invalidate
 from app.services.teams import owner_candidates, team_time_context
 
@@ -188,6 +189,16 @@ async def create_issue(
     )
     session.add(issue)
     await session.flush()
+    await audit.record(
+        session,
+        team_id=team.id,
+        actor=user,
+        at=now,
+        action="issue.created",
+        target_type="issue",
+        target_id=issue.id,
+        details={"title": issue.title, "priority": issue.priority, "source": None},
+    )
     await publish_invalidate(session, team.id, "issues")
     return (await issue_views(session, [issue]))[0]
 
@@ -279,24 +290,38 @@ async def make_source_issue_once(
 async def set_priority(
     session: AsyncSession,
     team: Team,
+    user: User,
     issue_id: str,
     priority: int | None,
     expected: int | None,
+    now: datetime,
 ) -> IssueOut:
     """Set or clear the priority of an open Issue."""
     issue = await issue_in_team(session, team, issue_id, lock=True)
     if issue.solved_at is not None:
         raise Conflict("Solved Issues can't be changed")
     await ensure_version(session, issue, expected)
+    previous = issue.priority
     issue.priority = priority
     issue.version += 1
     await session.flush()
+    if previous != priority:  # an unchanged priority records nothing
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="issue.priority_set",
+            target_type="issue",
+            target_id=issue.id,
+            details={"title": issue.title, "from": previous, "to": priority},
+        )
     await publish_invalidate(session, team.id, "issues")
     return (await issue_views(session, [issue]))[0]
 
 
 async def solve_issue(
-    session: AsyncSession, team: Team, issue_id: str, note: str, now: datetime
+    session: AsyncSession, team: Team, user: User, issue_id: str, note: str, now: datetime
 ) -> IssueOut:
     """Close an Issue with a resolution note. A solved Issue frees its source (Scorecard
     cell, Rock or To-Do), so every list that shows a source can let it become one again."""
@@ -310,12 +335,22 @@ async def solve_issue(
     issue.resolution_note = note
     issue.version += 1
     await session.flush()
+    await audit.record(
+        session,
+        team_id=team.id,
+        actor=user,
+        at=now,
+        action="issue.solved",
+        target_type="issue",
+        target_id=issue.id,
+        details={"title": issue.title, "resolution_note": issue.resolution_note},
+    )
     await publish_invalidate(session, team.id, "issues", "scorecard", "rocks", "todos")
     return (await issue_views(session, [issue]))[0]
 
 
 async def add_issue_todo(
-    session: AsyncSession, team: Team, issue_id: str, data: TodoCreate, now: datetime
+    session: AsyncSession, team: Team, user: User, issue_id: str, data: TodoCreate, now: datetime
 ) -> TodoOut:
     """A To-Do due in seven days (company time), linked to this Issue (open or solved)."""
     # Imported here, not at the top: todo_views lives in the To-Do services, which import
@@ -324,8 +359,9 @@ async def add_issue_todo(
 
     issue = await issue_in_team(session, team, issue_id)
     ctx = await team_time_context(session, team, now)
-    candidate_ids = {u.id for u in await owner_candidates(session, team)}
-    if data.owner_id not in candidate_ids:
+    candidates = await owner_candidates(session, team)
+    owners = {u.id: u for u in candidates}
+    if data.owner_id not in owners:
         raise ValidationFailed("That person can't own To-Dos in this team")
     todo = Todo(
         team_id=team.id,
@@ -338,5 +374,21 @@ async def add_issue_todo(
     )
     session.add(todo)
     await session.flush()
+    await audit.record(
+        session,
+        team_id=team.id,
+        actor=user,
+        at=now,
+        action="todo.created",
+        target_type="todo",
+        target_id=todo.id,
+        details={
+            "title": todo.title,
+            "owner_id": todo.owner_id,
+            "owner_name": owners[todo.owner_id].name,
+            "due_date": audit.date_text(todo.due_date),
+            "source_issue_id": todo.source_issue_id,
+        },
+    )
     await publish_invalidate(session, team.id, "todos", "issues")
     return (await todo_views(session, [todo], ctx.today))[0]
