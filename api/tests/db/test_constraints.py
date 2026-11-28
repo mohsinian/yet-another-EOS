@@ -6,17 +6,19 @@ from typing import Any
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.seed import truncate_all
 
 NOW = datetime(2026, 11, 11, 15, 0, tzinfo=UTC)
 MONDAY = date(2026, 11, 9)
 
 ISSUE_SQL = """
     INSERT INTO issues (id, team_id, title, owner_id, priority, created_at,
-                        source_measurable_id, source_week_start)
+                        source_measurable_id, source_week_start, source_rock_id, source_todo_id)
     VALUES (:id, :team_id, :title, :owner_id, :priority, :created_at,
-            :source_measurable_id, :source_week_start)
+            :source_measurable_id, :source_week_start, :source_rock_id, :source_todo_id)
 """
 TODO_SQL = """
     INSERT INTO todos (id, team_id, title, owner_id, due_date, created_at, source_issue_id)
@@ -53,6 +55,8 @@ def issue(**overrides: Any) -> dict[str, Any]:
         "created_at": NOW,
         "source_measurable_id": None,
         "source_week_start": None,
+        "source_rock_id": None,
+        "source_todo_id": None,
     }
     params.update(overrides)
     return params
@@ -200,6 +204,55 @@ async def test_issue_source_measurable_belongs_to_the_same_team(session: AsyncSe
     )
 
 
+async def test_an_issue_has_at_most_one_source(session: AsyncSession) -> None:
+    error = await rejected(
+        session,
+        ISSUE_SQL,
+        **issue(
+            source_measurable_id="m1", source_week_start=date(2026, 11, 2), source_rock_id="r2"
+        ),
+    )
+    assert "ck_issues_one_source" in str(error.orig)
+    error = await rejected(session, ISSUE_SQL, **issue(source_rock_id="r2", source_todo_id="t12"))
+    assert "ck_issues_one_source" in str(error.orig)
+
+
+async def test_one_open_issue_per_rock_and_per_todo(session: AsyncSession) -> None:
+    # An Issue made from the off-track Rock r2...
+    await accepted(session, ISSUE_SQL, **issue(source_rock_id="r2"))
+    # ...blocks a second unsolved one...
+    await rejected(session, ISSUE_SQL, **issue(id="i91", source_rock_id="r2"))
+    # ...until the first is solved (with a note, as the database requires).
+    await accepted(
+        session,
+        "UPDATE issues SET solved_at = :now, resolution_note = 'Done' WHERE id = 'i90'",
+        now=NOW,
+    )
+    await accepted(session, ISSUE_SQL, **issue(id="i91", source_rock_id="r2"))
+
+    # The same for the overdue To-Do t12.
+    await accepted(session, ISSUE_SQL, **issue(id="i92", source_todo_id="t12"))
+    await rejected(session, ISSUE_SQL, **issue(id="i93", source_todo_id="t12"))
+    await accepted(
+        session,
+        "UPDATE issues SET solved_at = :now, resolution_note = 'Done' WHERE id = 'i92'",
+        now=NOW,
+    )
+    await accepted(session, ISSUE_SQL, **issue(id="i93", source_todo_id="t12"))
+
+
+async def test_issue_source_rock_and_todo_belong_to_the_same_team(session: AsyncSession) -> None:
+    # r2 and t12 are team_lead rows; this issue belongs to team_sales.
+    error = await rejected(
+        session, ISSUE_SQL, **issue(team_id="team_sales", owner_id="u6", source_rock_id="r2")
+    )
+    assert "fk_issues_source_rock" in str(error.orig)
+    error = await rejected(
+        session, ISSUE_SQL, **issue(team_id="team_sales", owner_id="u6", source_todo_id="t12")
+    )
+    assert "fk_issues_source_todo" in str(error.orig)
+
+
 async def test_between_goal_has_min_at_most_max(session: AsyncSession) -> None:
     await rejected(session, MEASURABLE_SQL, id="m90", goal_min=Decimal(5), goal_max=Decimal(1))
     await accepted(session, MEASURABLE_SQL, id="m90", goal_min=Decimal(1), goal_max=Decimal(5))
@@ -251,3 +304,59 @@ async def test_new_rows_continue_the_seed_ids(session: AsyncSession) -> None:
         {"now": NOW},
     )
     assert (issue_id, todo_id, meeting_id) == ("i10", "t42", "mt3")
+
+
+# ------------------------------------------------------------------------- audit events
+
+AUDIT_SQL = """
+    INSERT INTO audit_events (team_id, actor_id, at, action, target_type, target_id, details)
+    VALUES (:team_id, :actor_id, :at, :action, :target_type, :target_id, :details)
+"""
+
+
+def audit_event(**overrides: Any) -> dict[str, Any]:
+    """Parameters of a valid team_lead event by u2, with any field overridden.
+
+    The id is left out: it is GENERATED ALWAYS, so only the database can assign it.
+    """
+    params: dict[str, Any] = {
+        "team_id": "team_lead",
+        "actor_id": "u2",
+        "at": NOW,
+        "action": "score.set",
+        "target_type": "score",
+        "target_id": "m1:2026-11-09",
+        "details": "{}",
+    }
+    params.update(overrides)
+    return params
+
+
+async def test_audit_event_shape_is_checked(session: AsyncSession) -> None:
+    await rejected(session, AUDIT_SQL, **audit_event(action="ScoreSet"))  # not ^[a-z]+\.[a-z_]+$
+    await rejected(session, AUDIT_SQL, **audit_event(action="score"))  # no dot, no kind shape
+    await rejected(session, AUDIT_SQL, **audit_event(target_type="rock"))  # not an audited kind
+    await rejected(session, AUDIT_SQL, **audit_event(target_id="   "))  # a blank target
+    await accepted(session, AUDIT_SQL, **audit_event())  # details default to {}
+    await accepted(
+        session,
+        AUDIT_SQL,
+        **audit_event(action="issue.priority_set", target_type="issue", target_id="i1"),
+    )
+
+
+async def test_audit_events_refuse_update_and_delete(session: AsyncSession) -> None:
+    await accepted(session, AUDIT_SQL, **audit_event())
+    for statement in ("UPDATE audit_events SET action = 'x.y'", "DELETE FROM audit_events"):
+        with pytest.raises(DBAPIError) as error:
+            async with session.begin_nested():  # SAVEPOINT, so the session stays usable
+                await session.execute(text(statement))
+        assert "append-only" in str(error.value.orig)
+
+
+async def test_truncate_all_empties_audit_events(session: AsyncSession) -> None:
+    """`make reset` clears history too: the append-only trigger fires no TRUNCATE trigger."""
+    await accepted(session, AUDIT_SQL, **audit_event())
+    assert await session.scalar(text("SELECT count(*) FROM audit_events")) == 1
+    await truncate_all(session)
+    assert await session.scalar(text("SELECT count(*) FROM audit_events")) == 0

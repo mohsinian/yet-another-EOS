@@ -6,7 +6,6 @@ import { initials, roleLabel } from "@/lib/format";
 import type { MeetingState } from "@/lib/queries/meetings";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Attendee = MeetingState["attendees"][number];
 
@@ -27,8 +26,8 @@ function attendeeBadge(attendee: Attendee, facilitatorId: string) {
 }
 
 /**
- * Who is in the room, in join order. The full list at ≥ lg; a compact avatar group
- * with the names in a tooltip below that. New attendees flash (key = user id).
+ * Who is in the room, in join order. The full list at ≥ lg; below that, a compact avatar
+ * group with the names written out. New attendees flash (key = user id).
  */
 export function AttendeeList({ attendees, viewerId, facilitatorId }: AttendeeListProps) {
   const listRef = useRef<HTMLUListElement>(null);
@@ -70,21 +69,18 @@ export function AttendeeList({ attendees, viewerId, facilitatorId }: AttendeeLis
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Attendees · {attendees.length}
         </p>
-        <Tooltip>
-          <TooltipTrigger
-            render={<div aria-label={`Attendees: ${names}`} className="flex justify-start pt-2" />}
-          >
-            <AvatarGroup>
-              {attendees.slice(0, 6).map((attendee) => (
-                <Avatar key={attendee.id} size="sm">
-                  <AvatarFallback>{initials(attendee.name)}</AvatarFallback>
-                </Avatar>
-              ))}
-              {attendees.length > 6 && <AvatarGroupCount>+{attendees.length - 6}</AvatarGroupCount>}
-            </AvatarGroup>
-          </TooltipTrigger>
-          <TooltipContent>{names}</TooltipContent>
-        </Tooltip>
+        {/* Names as plain text: a hover tooltip can't be reached by touch or keyboard. */}
+        <div className="mt-2 flex items-center gap-2">
+          <AvatarGroup aria-hidden="true" className="shrink-0">
+            {attendees.slice(0, 6).map((attendee) => (
+              <Avatar key={attendee.id} size="sm">
+                <AvatarFallback>{initials(attendee.name)}</AvatarFallback>
+              </Avatar>
+            ))}
+            {attendees.length > 6 && <AvatarGroupCount>+{attendees.length - 6}</AvatarGroupCount>}
+          </AvatarGroup>
+          <p className="line-clamp-2 min-w-0 flex-1 text-xs text-muted-foreground">{names}</p>
+        </div>
       </div>
     </>
   );

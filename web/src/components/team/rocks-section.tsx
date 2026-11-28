@@ -1,16 +1,26 @@
 "use client";
 
-import { CircleCheckIcon, CircleIcon, TargetIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  CircleCheckIcon,
+  CircleIcon,
+  FlagIcon,
+  PlusIcon,
+  TargetIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { components } from "@/lib/api/schema";
 import { errorMessage } from "@/lib/api/errors";
+import { revealElement } from "@/lib/change-highlight";
 import { formatPlainDate } from "@/lib/format";
-import { useRocks } from "@/lib/queries/rocks";
+import { useMakeIssueFromRock, useRocks } from "@/lib/queries/rocks";
 import { useTeam } from "@/lib/queries/team";
 import { RockStatusBadge, rockStatusText } from "./status";
 import { SectionCard } from "./section-card";
@@ -29,6 +39,7 @@ export function RocksSection({ teamId }: { teamId: string }) {
   const rocks = useRocks(teamId);
   const team = useTeam(teamId);
   const quarter = team.data?.context.current_quarter;
+  const canWrite = team.data?.viewer.can_write ?? false;
 
   return (
     <SectionCard
@@ -51,7 +62,7 @@ export function RocksSection({ teamId }: { teamId: string }) {
       ) : (
         <Accordion multiple>
           {rocks.data.map((rock) => (
-            <RockItem key={rock.id} rock={rock} />
+            <RockItem key={rock.id} rock={rock} teamId={teamId} canWrite={canWrite} />
           ))}
         </Accordion>
       )}
@@ -59,12 +70,41 @@ export function RocksSection({ teamId }: { teamId: string }) {
   );
 }
 
-function RockItem({ rock }: { rock: Rock }) {
+function RockItem({
+  rock,
+  teamId,
+  canWrite,
+}: {
+  rock: Rock;
+  teamId: string;
+  canWrite: boolean;
+}) {
+  const makeIssue = useMakeIssueFromRock(teamId);
+
   // The status moved from what the owner set: one muted line says why.
   const explanation =
     rock.status !== rock.set_status
       ? `Set as ${rockStatusText(rock.set_status)} · ${rockStatusText(rock.status)} because a milestone is past due`
       : undefined;
+
+  function handleMakeIssue() {
+    makeIssue.mutate(
+      { rockId: rock.id },
+      {
+        onSuccess: (result) => {
+          toast.success(result.created ? "Issue created" : "Already an Issue", {
+            description: result.issue.title,
+            action: {
+              label: "View",
+              onClick: () => revealElement(`issue-${result.issue.id}`, "issues"),
+            },
+          });
+        },
+        onError: (mutationError) =>
+          toast.error("Couldn't make it an Issue", { description: errorMessage(mutationError) }),
+      },
+    );
+  }
 
   return (
     <AccordionItem value={rock.id}>
@@ -76,6 +116,13 @@ function RockItem({ rock }: { rock: Rock }) {
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>{rock.owner.name}</span>
             <RockStatusBadge status={rock.status} />
+            {rock.open_issue_id && (
+              <FlagIcon
+                className="size-3.5 fill-current text-primary"
+                role="img"
+                aria-label="Issue open"
+              />
+            )}
             <Progress
               value={rock.progress_percent}
               aria-label={`${rock.title} progress`}
@@ -98,6 +145,39 @@ function RockItem({ rock }: { rock: Rock }) {
             ))}
           </ul>
         )}
+        <div className="px-4 pt-1 pb-2">
+          {rock.open_issue_id ? (
+            <Badge
+              variant="outline"
+              className="hover:bg-muted"
+              render={
+                <button
+                  type="button"
+                  onClick={() => revealElement(`issue-${rock.open_issue_id}`, "issues")}
+                />
+              }
+            >
+              <FlagIcon className="fill-current" aria-hidden="true" />
+              Issue open
+            </Badge>
+          ) : (
+            canWrite &&
+            rock.status === "off_track" && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={makeIssue.isPending}
+                onClick={handleMakeIssue}
+              >
+                <span className="relative inline-flex" aria-hidden="true">
+                  <FlagIcon aria-hidden="true" />
+                  <PlusIcon className="absolute -right-1 -bottom-1 size-2.5" aria-hidden="true" />
+                </span>
+                Make it an Issue
+              </Button>
+            )
+          )}
+        </div>
       </AccordionContent>
     </AccordionItem>
   );

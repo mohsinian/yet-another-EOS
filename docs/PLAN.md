@@ -261,6 +261,8 @@ Learning track (you're new to FastAPI and frontend): code stays plain and idioma
 3. Make it an Issue from an off-track Rock / overdue To-Do (migration 0002, the same ON CONFLICT pattern, concurrency test).
 4. Audit trail (`audit_events` written in the same transaction by services; admin-only read endpoint).
 
+- **Status 2026-11-28: ✅ built on `phase-7-bonus`.** All four bonus items: lost-update protection (Phase 3); the 1,000-companies design note (`docs/scaling.md`, labelled as not built); Make it an Issue from an off-track Rock or an overdue To-Do (spec 7a: migration 0002, one partial unique index per source kind, one shared ON CONFLICT helper for all three sources, 20-concurrent-request tests); the audit trail (spec 7b: migration 0003, append-only `audit_events` written in the same transaction as each change, admin-only `GET …/audit`, a live Activity page). Two GLM tasks, each reviewed hunk by hunk, tested (`make test`: 338 API, 64 web, E2E) and checked in two browsers on a throwaway stack (two people clicking the same To-Do → one Issue; Activity updates in ~30 ms; a Team Member gets 403). `.claude/settings.json` is no longer tracked (local tool permissions).
+
 ### Phase 8: Docs and delivery
 - **ME:** `README.md` (≤ 2 pages), `DECISIONS.md` (1 page), `docs/api.md`, and a video script (≤ 7 min: 30 s intro → journey in two browsers → rules report → decisions → limitations).
 - **YOU:** record the video (Loom or unlisted YouTube); make the repo public; open every link in a private window; reply to the email.

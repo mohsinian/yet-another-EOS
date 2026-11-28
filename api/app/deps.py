@@ -3,6 +3,7 @@
 - `current_user`  -> 401 unless the session cookie is valid and the user exists.
 - `team_reader`   -> 403 unless the user is an admin or a member of the team.
 - `team_writer`   -> team_reader + 403 for observers.
+- `team_admin`    -> team_reader + 403 unless the user is an admin.
 
 Non-admins get the same 403 for a team that doesn't exist as for one they can't open, so team
 ids can't be probed.
@@ -115,5 +116,12 @@ async def team_writer(access: Annotated[TeamAccess, Depends(team_reader)]) -> Te
     return access
 
 
+async def team_admin(access: Annotated[TeamAccess, Depends(team_reader)]) -> TeamAccess:
+    if access.user.role != "admin":
+        raise Forbidden("Only admins can read the activity log")
+    return access
+
+
 TeamRead = Annotated[TeamAccess, Depends(team_reader)]
 TeamWrite = Annotated[TeamAccess, Depends(team_writer)]
+TeamAdmin = Annotated[TeamAccess, Depends(team_admin)]

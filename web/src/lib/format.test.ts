@@ -20,7 +20,10 @@ import {
 process.env.TZ = "America/Chicago";
 
 type Goal = components["schemas"]["Goal"];
-type IssueSource = components["schemas"]["IssueSource"];
+type IssueSource =
+  | components["schemas"]["ScorecardIssueSource"]
+  | components["schemas"]["RockIssueSource"]
+  | components["schemas"]["TodoIssueSource"];
 
 const SCORE_FORMAT_MESSAGE = "Enter a number (up to 4 decimal places)";
 const SCORE_TOO_LARGE_MESSAGE = "That number is too large";
@@ -168,11 +171,30 @@ describe("parseScoreInput", () => {
 describe("issueSourceLabel", () => {
   it("names the measurable and its week", () => {
     const source: IssueSource = {
+      kind: "scorecard",
       measurable_id: "m1",
       measurable_name: "New deals closed",
       week_start: "2026-11-02",
     };
     expect(issueSourceLabel(source)).toBe("New deals closed · week of Nov 2");
+  });
+
+  it("names the Rock", () => {
+    const source: IssueSource = {
+      kind: "rock",
+      rock_id: "r2",
+      rock_title: "Hire VP of Sales",
+    };
+    expect(issueSourceLabel(source)).toBe("Rock · Hire VP of Sales");
+  });
+
+  it("names the To-Do", () => {
+    const source: IssueSource = {
+      kind: "todo",
+      todo_id: "t12",
+      todo_title: "Publish hiring ad",
+    };
+    expect(issueSourceLabel(source)).toBe("To-Do · Publish hiring ad");
   });
 });
 

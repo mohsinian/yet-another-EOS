@@ -2,7 +2,11 @@ import type { components } from "@/lib/api/schema";
 
 export type Role = components["schemas"]["Role"];
 type Goal = components["schemas"]["Goal"];
-type IssueSource = components["schemas"]["IssueSource"];
+/** What an Issue was made from (the API's discriminated `IssueSource` union). */
+type IssueSource =
+  | components["schemas"]["ScorecardIssueSource"]
+  | components["schemas"]["RockIssueSource"]
+  | components["schemas"]["TodoIssueSource"];
 
 const ROLE_LABELS: Record<Role, string> = {
   admin: "Admin",
@@ -244,9 +248,16 @@ export function parseScoreInput(text: string): { ok: true; value: number | null 
   return { ok: true, value };
 }
 
-/** "New deals closed · week of Nov 2": the Scorecard cell an Issue was made from. */
+/** "New deals closed · week of Nov 2" / "Rock · Hire VP of Sales" / "To-Do · Publish hiring ad". */
 export function issueSourceLabel(source: IssueSource): string {
-  return `${source.measurable_name} · week of ${formatWeek(source.week_start)}`;
+  switch (source.kind) {
+    case "scorecard":
+      return `${source.measurable_name} · week of ${formatWeek(source.week_start)}`;
+    case "rock":
+      return `Rock · ${source.rock_title}`;
+    case "todo":
+      return `To-Do · ${source.todo_title}`;
+  }
 }
 
 /** "America/Chicago" -> "Central Time" (the generic name, right in winter and summer). */

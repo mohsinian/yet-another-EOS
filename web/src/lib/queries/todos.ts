@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { client } from "@/lib/api/client";
-import { unwrap } from "@/lib/api/errors";
+import { unwrap, unwrapResponse } from "@/lib/api/errors";
 import { queryKeys } from "./keys";
 
 /** Every To-Do of the team, open and done (`GET …/todos?status=all`); the UI splits them. */
@@ -44,6 +44,31 @@ export function useSetTodoDone(teamId: string) {
       ),
     onSuccess: () => {
       // The `todos` prefix also matches the completion-rate query.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, "todos") });
+    },
+  });
+}
+
+export type MakeIssueFromTodoInput = {
+  todoId: string;
+};
+
+/** Make an Issue from an overdue To-Do (`POST …/todos/{id}/issue`). */
+export function useMakeIssueFromTodo(teamId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["team", teamId, "makeIssueFromTodo"],
+    mutationFn: async ({ todoId }: MakeIssueFromTodoInput) => {
+      const { data: issue, response } = await unwrapResponse(
+        client.POST("/api/teams/{team_id}/todos/{todo_id}/issue", {
+          params: { path: { team_id: teamId, todo_id: todoId } },
+        }),
+      );
+      // 200 = the Issue already existed, 201 = a new one was created.
+      return { issue, created: response.status === 201 };
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, "issues") });
       void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, "todos") });
     },
   });

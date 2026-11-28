@@ -280,6 +280,23 @@ export interface paths {
         patch: operations["updateTodo"];
         trace?: never;
     };
+    "/api/teams/{team_id}/todos/{todo_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an Issue from an overdue To-Do (one open Issue per To-Do) */
+        post: operations["makeIssueFromTodo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams/{team_id}/rocks": {
         parameters: {
             query?: never;
@@ -291,6 +308,23 @@ export interface paths {
         get: operations["listRocks"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teams/{team_id}/rocks/{rock_id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an Issue from an off-track Rock (one open Issue per Rock) */
+        post: operations["makeIssueFromRock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -433,6 +467,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/{team_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The team's audit trail, newest first (admins only)
+         * @description One page of the team's events, newest (largest id) first. `before` asks for the
+         *     page older than that id, so paging never shifts under a live team.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams/{team_id}/events": {
         parameters: {
             query?: never;
@@ -486,6 +541,40 @@ export interface components {
              * Format: date-time
              */
             joined_at: string;
+        };
+        /**
+         * AuditEventOut
+         * @description One recorded change: who did it, when, to what, and the stored snapshot (`details`)
+         *     turned into a readable sentence (`summary`).
+         */
+        AuditEventOut: {
+            /** Id */
+            id: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            actor: components["schemas"]["UserRef"];
+            /** Action */
+            action: string;
+            /** Target Type */
+            target_type: string;
+            /** Target Id */
+            target_id: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Summary */
+            summary: string;
+        };
+        /** AuditPage */
+        AuditPage: {
+            /** Events */
+            events: components["schemas"]["AuditEventOut"][];
+            /** Next Before */
+            next_before: number | null;
         };
         /** CompanyRef */
         CompanyRef: {
@@ -573,7 +662,8 @@ export interface components {
             solved_at: string | null;
             /** Resolution Note */
             resolution_note: string | null;
-            source: components["schemas"]["IssueSource"] | null;
+            /** Source */
+            source: (components["schemas"]["ScorecardIssueSource"] | components["schemas"]["RockIssueSource"] | components["schemas"]["TodoIssueSource"]) | null;
             /** Version */
             version: number;
         };
@@ -595,21 +685,6 @@ export interface components {
         IssueSolve: {
             /** Resolution Note */
             resolution_note: string;
-        };
-        /**
-         * IssueSource
-         * @description The Scorecard cell an Issue was made from.
-         */
-        IssueSource: {
-            /** Measurable Id */
-            measurable_id: string;
-            /** Measurable Name */
-            measurable_name: string;
-            /**
-             * Week Start
-             * Format: date
-             */
-            week_start: string;
         };
         /**
          * IssueUpdate
@@ -821,6 +896,26 @@ export interface components {
             progress_percent: number;
             /** Milestones */
             milestones: components["schemas"]["Milestone"][];
+            /**
+             * Open Issue Id
+             * @description The unsolved Issue made from this Rock, if any
+             */
+            open_issue_id: string | null;
+        };
+        /**
+         * RockIssueSource
+         * @description The off-track Rock an Issue was made from.
+         */
+        RockIssueSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rock";
+            /** Rock Id */
+            rock_id: string;
+            /** Rock Title */
+            rock_title: string;
         };
         /**
          * Role
@@ -882,6 +977,26 @@ export interface components {
             last_closed_week: string;
             /** Measurables */
             measurables: components["schemas"]["MeasurableRow"][];
+        };
+        /**
+         * ScorecardIssueSource
+         * @description The Scorecard cell an Issue was made from.
+         */
+        ScorecardIssueSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "scorecard";
+            /** Measurable Id */
+            measurable_id: string;
+            /** Measurable Name */
+            measurable_name: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
         };
         /** SummaryAttendee */
         SummaryAttendee: {
@@ -1028,6 +1143,11 @@ export interface components {
             /** Overdue */
             overdue: boolean;
             source_issue: components["schemas"]["IssueRef"] | null;
+            /**
+             * Open Issue Id
+             * @description The unsolved Issue made from this To-Do, if any
+             */
+            open_issue_id: string | null;
         };
         /** TodoCompletion */
         TodoCompletion: {
@@ -1046,6 +1166,21 @@ export interface components {
             title: string;
             /** Owner Id */
             owner_id: string;
+        };
+        /**
+         * TodoIssueSource
+         * @description The overdue To-Do an Issue was made from.
+         */
+        TodoIssueSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "todo";
+            /** Todo Id */
+            todo_id: string;
+            /** Todo Title */
+            todo_title: string;
         };
         /** TodoUpdate */
         TodoUpdate: {
@@ -2035,6 +2170,83 @@ export interface operations {
             };
         };
     };
+    makeIssueFromTodo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                todo_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Issue already existed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            /** @description A new Issue was created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listRocks: {
         parameters: {
             query?: never;
@@ -2089,6 +2301,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    makeIssueFromRock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rock_id: string;
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Issue already existed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            /** @description A new Issue was created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2625,6 +2914,68 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Only events with a smaller id */
+                before?: number | null;
+            };
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

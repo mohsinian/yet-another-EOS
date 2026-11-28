@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,8 +20,9 @@ from app.models import Issue, Measurable, Score, Team, User
 from app.schemas.common import UserRef
 from app.schemas.issues import Issue as IssueOut
 from app.schemas.scorecard import Goal, MeasurableRow, Scorecard, ScoreCell
+from app.services import audit
 from app.services.events import publish_invalidate
-from app.services.issues import issue_views, parse_if_match
+from app.services.issues import issue_views, make_source_issue_once, parse_if_match
 from app.services.report_data import goal_of
 from app.services.teams import team_time_context
 
@@ -184,31 +185,42 @@ async def _save_last_write_wins(
     value: Decimal | None,
     user: User,
     now: datetime,
-) -> None:
-    """No If-Match: the latest save wins. Upsert in one statement; null deletes the row."""
+) -> Decimal | None:
+    """No If-Match: the latest save wins; null deletes the row.
+
+    Returns the value this write replaced (None when the cell was empty), read under the row
+    lock, so when two people save the same cell at once each audit event names the value it
+    really replaced, and only the request that really deleted a score reports one.
+    """
+    same_cell = (Score.measurable_id == m.id, Score.week_start == week)
     if value is None:
-        await session.execute(
-            delete(Score).where(Score.measurable_id == m.id, Score.week_start == week)
+        return await session.scalar(delete(Score).where(*same_cell).returning(Score.value))
+    for _ in range(2):
+        previous = await session.scalar(select(Score.value).where(*same_cell).with_for_update())
+        if previous is not None:
+            await session.execute(
+                update(Score)
+                .where(*same_cell)
+                .values(value=value, version=Score.version + 1, updated_at=now, updated_by=user.id)
+            )
+            return previous
+        inserted = await session.scalar(
+            pg_insert(Score)
+            .values(
+                measurable_id=m.id,
+                week_start=week,
+                value=value,
+                version=1,
+                updated_at=now,
+                updated_by=user.id,
+            )
+            .on_conflict_do_nothing(index_elements=[Score.measurable_id, Score.week_start])
+            .returning(Score.measurable_id)
         )
-        return
-    insert = pg_insert(Score).values(
-        measurable_id=m.id,
-        week_start=week,
-        value=value,
-        version=1,
-        updated_at=now,
-        updated_by=user.id,
-    )
-    upsert = insert.on_conflict_do_update(
-        index_elements=[Score.measurable_id, Score.week_start],
-        set_={
-            "value": insert.excluded.value,
-            "version": Score.version + 1,
-            "updated_at": insert.excluded.updated_at,
-            "updated_by": insert.excluded.updated_by,
-        },
-    )
-    await session.execute(upsert)
+        if inserted is not None:
+            return None
+        # Someone created the cell in between (their insert has committed): lock it, update it.
+    raise Conflict("This score was just changed by someone else; try again")
 
 
 async def _save_if_unchanged(
@@ -221,15 +233,19 @@ async def _save_if_unchanged(
     now: datetime,
     expected: int,
     current_week: date,
-) -> None:
-    """With If-Match: write only if the row is still at the version the client saw."""
+) -> Decimal | None:
+    """With If-Match: write only if the row is still at the version the client saw.
+
+    Returns the score the cell held before the write (None when it was empty), so the
+    caller can tell a real change from a PUT that changed nothing.
+    """
     same_cell = (Score.measurable_id == m.id, Score.week_start == week)
     if expected == 0:
         # The client saw no score. Insert only if still none; a row that exists is a conflict.
         if value is None:
             if await session.scalar(select(Score.version).where(*same_cell)) is not None:
                 raise await _stale(session, team, m, week, current_week)
-            return
+            return None
         inserted = await session.scalar(
             pg_insert(Score)
             .values(
@@ -245,10 +261,14 @@ async def _save_if_unchanged(
         )
         if inserted is None:
             raise await _stale(session, team, m, week, current_week)
-        return
+        return None
 
-    current = await session.scalar(select(Score.version).where(*same_cell).with_for_update())
-    if current is None or current != expected:
+    row = (
+        await session.execute(
+            select(Score.value, Score.version).where(*same_cell).with_for_update()
+        )
+    ).one_or_none()
+    if row is None or row.version != expected:
         raise await _stale(session, team, m, week, current_week)
     if value is None:
         await session.execute(delete(Score).where(*same_cell))
@@ -263,6 +283,7 @@ async def _save_if_unchanged(
                 updated_by=user.id,
             )
         )
+    return row.value
 
 
 async def put_score(
@@ -281,10 +302,44 @@ async def put_score(
     _check_week(week_start, ctx.current_week, "Scores can't be entered for future weeks")
     expected = parse_if_match(if_match)
     if expected is None:
-        await _save_last_write_wins(session, m, week_start, value, user, now)
+        previous = await _save_last_write_wins(session, m, week_start, value, user, now)
     else:
-        await _save_if_unchanged(
+        previous = await _save_if_unchanged(
             session, team, m, week_start, value, user, now, expected, ctx.current_week
+        )
+    # The audit event describes only a change that really happened; a refused write (a stale
+    # If-Match raised above) records nothing.
+    details: dict[str, str | None] = {
+        "measurable_id": m.id,
+        "measurable_name": m.name,
+        "week_start": audit.date_text(week_start),
+    }
+    if value is None:
+        if previous is not None:
+            await audit.record(
+                session,
+                team_id=team.id,
+                actor=user,
+                at=now,
+                action="score.cleared",
+                target_type="score",
+                target_id=f"{m.id}:{audit.date_text(week_start)}",
+                details={**details, "previous": audit.decimal_text(previous)},
+            )
+    elif previous is None or previous != value:
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="score.set",
+            target_type="score",
+            target_id=f"{m.id}:{audit.date_text(week_start)}",
+            details={
+                **details,
+                "value": audit.decimal_text(value),
+                "previous": audit.optional_decimal(previous),
+            },
         )
     await publish_invalidate(session, team.id, "scorecard")
     return await load_cell(session, team, m, week_start, ctx.current_week)
@@ -295,54 +350,6 @@ def issue_title(measurable_name: str, week: date) -> str:
     return f"{measurable_name}, week of {MONTHS[week.month - 1]} {week.day}"
 
 
-async def _insert_source_issue(
-    session: AsyncSession,
-    team: Team,
-    user: User,
-    m: Measurable,
-    week: date,
-    title: str,
-    now: datetime,
-) -> str | None:
-    """Insert the Issue unless an unsolved one already exists for this cell.
-
-    Returns the new id, or None when the partial unique index rejected the insert.
-    """
-    stmt = (
-        pg_insert(Issue)
-        .values(
-            team_id=team.id,
-            title=title,
-            owner_id=user.id,
-            priority=None,
-            created_at=now,
-            source_measurable_id=m.id,
-            source_week_start=week,
-        )
-        .on_conflict_do_nothing(
-            index_elements=[Issue.source_measurable_id, Issue.source_week_start],
-            index_where=text("solved_at IS NULL AND source_measurable_id IS NOT NULL"),
-        )
-        .returning(Issue.id)
-    )
-    return await session.scalar(stmt)
-
-
-async def _open_source_issue(
-    session: AsyncSession, team: Team, m: Measurable, week: date
-) -> Issue | None:
-    return (
-        await session.scalars(
-            select(Issue).where(
-                Issue.team_id == team.id,
-                Issue.source_measurable_id == m.id,
-                Issue.source_week_start == week,
-                Issue.solved_at.is_(None),
-            )
-        )
-    ).one_or_none()
-
-
 async def make_issue_from_score(
     session: AsyncSession,
     team: Team,
@@ -351,15 +358,7 @@ async def make_issue_from_score(
     week_start: date,
     now: datetime,
 ) -> tuple[IssueOut, bool]:
-    """Turn an off-track Scorecard cell into an Issue. Returns (issue, created).
-
-    There is at most one unsolved Issue per Measurable and week, and the partial unique index
-    enforces it. The insert uses ON CONFLICT DO NOTHING on that index, so two clicks at once
-    cannot both create one: the loser gets no row back. It then reads the winner's Issue
-    (READ COMMITTED: a new statement sees rows committed by then) and returns it with 200.
-    If that Issue was solved in between, the insert is tried once more; a second conflict
-    is a 409. Only a real insert publishes an event, so the event is sent once.
-    """
+    """Turn an off-track Scorecard cell into an Issue (see make_source_issue_once)."""
     ctx = await team_time_context(session, team, now)
     m = await _measurable_in_team(session, team, measurable_id)
     _check_week(week_start, ctx.current_week, "Only the current or a past week can be an Issue")
@@ -369,16 +368,36 @@ async def make_issue_from_score(
     if measurable_status(goal_of(m), value, week_start, ctx.current_week) != "off_track":
         raise ValidationFailed("Only an off-track score can become an Issue")
 
-    title = issue_title(m.name, week_start)
-    new_id = await _insert_source_issue(session, team, user, m, week_start, title, now)
-    if new_id is None:
-        existing = await _open_source_issue(session, team, m, week_start)
-        if existing is not None:
-            return (await issue_views(session, [existing]))[0], False
-        new_id = await _insert_source_issue(session, team, user, m, week_start, title, now)
-        if new_id is None:
-            raise Conflict("This Issue was just changed by someone else; try again")
-
-    created = (await session.scalars(select(Issue).where(Issue.id == new_id))).one()
-    await publish_invalidate(session, team.id, "issues", "scorecard")
-    return (await issue_views(session, [created]))[0], True
+    issue, created = await make_source_issue_once(
+        session,
+        team,
+        user,
+        title=issue_title(m.name, week_start),
+        now=now,
+        source_values={"source_measurable_id": m.id, "source_week_start": week_start},
+        index_elements=[Issue.source_measurable_id, Issue.source_week_start],
+        index_where="solved_at IS NULL AND source_measurable_id IS NOT NULL",
+        source_criteria=(Issue.source_measurable_id == m.id, Issue.source_week_start == week_start),
+    )
+    if created:
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="issue.created",
+            target_type="issue",
+            target_id=issue.id,
+            details={
+                "title": issue.title,
+                "priority": issue.priority,
+                "source": {
+                    "kind": "scorecard",
+                    "measurable_id": m.id,
+                    "measurable_name": m.name,
+                    "week_start": audit.date_text(week_start),
+                },
+            },
+        )
+        await publish_invalidate(session, team.id, "issues", "scorecard")
+    return (await issue_views(session, [issue]))[0], created

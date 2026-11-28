@@ -37,6 +37,8 @@ export const queryKeys = {
   /** The frozen summary of an ended meeting. */
   meetingSummary: (teamId: string, meetingId: string) =>
     ["team", teamId, "meeting", meetingId, "summary"] as const,
+  /** The team's audit trail, one page at a time (`GET …/audit`, admins only). */
+  activity: (teamId: string) => ["team", teamId, "activity"] as const,
   /** Prefix for one live resource, as named by the SSE `invalidate` event. */
   resource: (teamId: string, resource: TeamResource) => ["team", teamId, resource] as const,
 } as const;

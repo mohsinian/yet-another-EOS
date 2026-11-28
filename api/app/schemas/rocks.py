@@ -31,3 +31,4 @@ class Rock(BaseModel):
     )
     progress_percent: int
     milestones: list[Milestone]
+    open_issue_id: str | None = Field(description="The unsolved Issue made from this Rock, if any")
