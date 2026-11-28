@@ -36,6 +36,7 @@ Roles come from the seed: **Admin** (every team in the company), **Team Member**
 | Signed in | `GET /api/me` |
 | Team reader (Admin, or member) | every `GET /api/teams/{team_id}/…`, the event stream, and `POST …/meetings/{id}/join` (Observers can attend) |
 | Team writer (reader, not Observer) | every other `POST`, `PUT`, `PATCH` |
+| Admin only | `GET …/audit` (the activity log) |
 | Facilitator only | `POST …/meetings/{id}/advance` |
 | Facilitator or Admin | `POST …/meetings/{id}/end` |
 | Attendee who isn't an Observer | `PUT …/meetings/{id}/rating` (only in Conclude) |
@@ -67,6 +68,7 @@ All team routes start with `/api/teams/{team_id}`.
 | `POST /meetings/{id}/join` · `/advance` · `/end` | Join; move to the next section (body `{"from_section"}`, so a double click can't skip one); end and freeze the summary |
 | `PUT /meetings/{id}/rating` | `{"rating": 1..10}`, changeable until the meeting ends |
 | `GET /meetings/{id}/summary` | The frozen summary of an ended meeting |
+| `GET /audit?limit=50&before=<id>` | Admins only: the team's audit trail, newest first, `{events, next_before}`. Each event has `actor`, `action` (`score.set`, `issue.solved`, `meeting.ended`, …), `details` (a snapshot of names and values) and a readable `summary` |
 | `GET /events` | The live stream (below) |
 
 **Meeting state** (every meeting command returns it): `status`, `section`, `section_started_at`, `section_elapsed_seconds`, `section_over_time`, `agenda` (with `planned_seconds`), `facilitator`, `attendees`, `ratings`, `average_rating`, `scorecard_week`, and `server_now`. Browsers run the timer from `server_now`, never from their own clock.

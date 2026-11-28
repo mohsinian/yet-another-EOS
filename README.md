@@ -15,7 +15,7 @@ Open <http://localhost:8080> and pick a user (no passwords: the brief allows a s
 |---|---|
 | Facilitate a meeting (Leadership) | **Blake Brooks** (Team Member, also on Sales) |
 | Join from a second browser (use a private window) | **Casey Cho** (Team Member) |
-| Admin: every team, can end any meeting | **Avery Admin** |
+| Admin: every team, can end any meeting, sees the Activity log | **Avery Admin** |
 | Read-only | **Ellis Evans** (Observer) |
 
 - **Another date:** `APP_NOW=2026-11-18T15:00:00Z docker compose up`. The app's clock starts at `APP_NOW` (default `2026-11-11T15:00:00Z`) and ticks in real time; `APP_CLOCK=fixed` freezes it. Both can also go in `.env` (see `.env.example`).
@@ -37,7 +37,7 @@ Without make: `docker compose run --rm -T -e APP_NOW=… api python -m app.cli r
 ## What's in it
 - **Team page:** a 13-week Scorecard (type a score, Enter; off-track cells offer **Make it an Issue**), Issues in meeting order (priority, solve with a note, add To-Dos), To-Dos with overdue flags and last week's completion rate, and the quarter's Rocks with computed status and progress. Every change appears in the other browsers within about a second.
 - **Level 10 Meeting:** start, join, Scorecard (5 min) → IDS (60 min) → Conclude (10 min) with a server-owned timer, ratings with a live average, and a summary that is frozen when the meeting ends.
-- **Bonus:** lost-update protection for scores and Issue priority (a stale save shows the newer value instead of overwriting it); Make it an Issue from an off-track Rock or an overdue To-Do, with the same no-duplicates rule; [a design note (not built) on supporting 1,000 companies](docs/scaling.md).
+- **Bonus:** lost-update protection for scores and Issue priority (a stale save shows the newer value instead of overwriting it); Make it an Issue from an off-track Rock or an overdue To-Do, with the same no-duplicates rule; an **audit trail** (every change is recorded in the same database transaction, the table is append-only, and admins read it live on the team's Activity page); [a design note (not built) on supporting 1,000 companies](docs/scaling.md).
 - **Stack:** Next.js 16, TypeScript, shadcn/ui, Tailwind 4, TanStack Query, types generated from the API's OpenAPI · FastAPI, SQLAlchemy 2 (async), Alembic, Pydantic 2 · Postgres 16 · Caddy as the one origin (`/api` → API, the rest → web), so the cookie and the event stream need no CORS.
 
 ## Assumptions
