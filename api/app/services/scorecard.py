@@ -20,6 +20,7 @@ from app.models import Issue, Measurable, Score, Team, User
 from app.schemas.common import UserRef
 from app.schemas.issues import Issue as IssueOut
 from app.schemas.scorecard import Goal, MeasurableRow, Scorecard, ScoreCell
+from app.services import audit
 from app.services.events import publish_invalidate
 from app.services.issues import issue_views, make_source_issue_once, parse_if_match
 from app.services.report_data import goal_of
@@ -184,13 +185,20 @@ async def _save_last_write_wins(
     value: Decimal | None,
     user: User,
     now: datetime,
-) -> None:
-    """No If-Match: the latest save wins. Upsert in one statement; null deletes the row."""
+) -> Decimal | None:
+    """No If-Match: the latest save wins. Upsert in one statement; null deletes the row.
+
+    Returns the score the cell held before the write (None when it was empty), so the
+    caller can tell a real change from a PUT that changed nothing.
+    """
+    previous = await session.scalar(
+        select(Score.value).where(Score.measurable_id == m.id, Score.week_start == week)
+    )
     if value is None:
         await session.execute(
             delete(Score).where(Score.measurable_id == m.id, Score.week_start == week)
         )
-        return
+        return previous
     insert = pg_insert(Score).values(
         measurable_id=m.id,
         week_start=week,
@@ -209,6 +217,7 @@ async def _save_last_write_wins(
         },
     )
     await session.execute(upsert)
+    return previous
 
 
 async def _save_if_unchanged(
@@ -221,15 +230,19 @@ async def _save_if_unchanged(
     now: datetime,
     expected: int,
     current_week: date,
-) -> None:
-    """With If-Match: write only if the row is still at the version the client saw."""
+) -> Decimal | None:
+    """With If-Match: write only if the row is still at the version the client saw.
+
+    Returns the score the cell held before the write (None when it was empty), so the
+    caller can tell a real change from a PUT that changed nothing.
+    """
     same_cell = (Score.measurable_id == m.id, Score.week_start == week)
     if expected == 0:
         # The client saw no score. Insert only if still none; a row that exists is a conflict.
         if value is None:
             if await session.scalar(select(Score.version).where(*same_cell)) is not None:
                 raise await _stale(session, team, m, week, current_week)
-            return
+            return None
         inserted = await session.scalar(
             pg_insert(Score)
             .values(
@@ -245,10 +258,14 @@ async def _save_if_unchanged(
         )
         if inserted is None:
             raise await _stale(session, team, m, week, current_week)
-        return
+        return None
 
-    current = await session.scalar(select(Score.version).where(*same_cell).with_for_update())
-    if current is None or current != expected:
+    row = (
+        await session.execute(
+            select(Score.value, Score.version).where(*same_cell).with_for_update()
+        )
+    ).one_or_none()
+    if row is None or row.version != expected:
         raise await _stale(session, team, m, week, current_week)
     if value is None:
         await session.execute(delete(Score).where(*same_cell))
@@ -263,6 +280,7 @@ async def _save_if_unchanged(
                 updated_by=user.id,
             )
         )
+    return row.value
 
 
 async def put_score(
@@ -281,10 +299,44 @@ async def put_score(
     _check_week(week_start, ctx.current_week, "Scores can't be entered for future weeks")
     expected = parse_if_match(if_match)
     if expected is None:
-        await _save_last_write_wins(session, m, week_start, value, user, now)
+        previous = await _save_last_write_wins(session, m, week_start, value, user, now)
     else:
-        await _save_if_unchanged(
+        previous = await _save_if_unchanged(
             session, team, m, week_start, value, user, now, expected, ctx.current_week
+        )
+    # The audit event describes only a change that really happened; a refused write (a stale
+    # If-Match raised above) records nothing.
+    details: dict[str, str | None] = {
+        "measurable_id": m.id,
+        "measurable_name": m.name,
+        "week_start": audit.date_text(week_start),
+    }
+    if value is None:
+        if previous is not None:
+            await audit.record(
+                session,
+                team_id=team.id,
+                actor=user,
+                at=now,
+                action="score.cleared",
+                target_type="score",
+                target_id=f"{m.id}:{audit.date_text(week_start)}",
+                details={**details, "previous": audit.decimal_text(previous)},
+            )
+    elif previous is None or previous != value:
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="score.set",
+            target_type="score",
+            target_id=f"{m.id}:{audit.date_text(week_start)}",
+            details={
+                **details,
+                "value": audit.decimal_text(value),
+                "previous": audit.optional_decimal(previous),
+            },
         )
     await publish_invalidate(session, team.id, "scorecard")
     return await load_cell(session, team, m, week_start, ctx.current_week)
@@ -325,5 +377,24 @@ async def make_issue_from_score(
         source_criteria=(Issue.source_measurable_id == m.id, Issue.source_week_start == week_start),
     )
     if created:
+        await audit.record(
+            session,
+            team_id=team.id,
+            actor=user,
+            at=now,
+            action="issue.created",
+            target_type="issue",
+            target_id=issue.id,
+            details={
+                "title": issue.title,
+                "priority": issue.priority,
+                "source": {
+                    "kind": "scorecard",
+                    "measurable_id": m.id,
+                    "measurable_name": m.name,
+                    "week_start": audit.date_text(week_start),
+                },
+            },
+        )
         await publish_invalidate(session, team.id, "issues", "scorecard")
     return (await issue_views(session, [issue]))[0], created

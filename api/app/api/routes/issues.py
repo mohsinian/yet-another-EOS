@@ -71,10 +71,17 @@ async def update_issue(
     body: IssueUpdate,
     access: TeamWrite,
     session: SessionDep,
+    clock: ClockDep,
     if_match: IF_MATCH = None,
 ) -> Issue:
     issue = await issues_service.set_priority(
-        session, access.team, issue_id, body.priority, parse_if_match(if_match)
+        session,
+        access.team,
+        access.user,
+        issue_id,
+        body.priority,
+        parse_if_match(if_match),
+        clock.now(),
     )
     await session.commit()
     return issue
@@ -94,7 +101,7 @@ async def solve_issue(
     clock: ClockDep,
 ) -> Issue:
     issue = await issues_service.solve_issue(
-        session, access.team, issue_id, body.resolution_note, clock.now()
+        session, access.team, access.user, issue_id, body.resolution_note, clock.now()
     )
     await session.commit()
     return issue
@@ -114,6 +121,8 @@ async def add_issue_todo(
     session: SessionDep,
     clock: ClockDep,
 ) -> Todo:
-    todo = await issues_service.add_issue_todo(session, access.team, issue_id, body, clock.now())
+    todo = await issues_service.add_issue_todo(
+        session, access.team, access.user, issue_id, body, clock.now()
+    )
     await session.commit()
     return todo

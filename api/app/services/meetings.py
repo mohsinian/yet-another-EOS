@@ -28,6 +28,7 @@ from app.models import Company, Meeting, MeetingAttendee, MeetingRating, Team, U
 from app.schemas.auth import Role
 from app.schemas.common import UserRef
 from app.schemas.meetings import AgendaItem, Attendee, MeetingState, MeetingSummary, Rating
+from app.services import audit
 from app.services.events import publish_meeting
 from app.services.meeting_summary import compute_summary
 
@@ -101,6 +102,16 @@ async def start_meeting(session: AsyncSession, team: Team, user: User, now: date
 
     session.add(MeetingAttendee(meeting_id=meeting.id, user_id=user.id, joined_at=now))
     await session.flush()
+    await audit.record(
+        session,
+        team_id=team.id,
+        actor=user,
+        at=now,
+        action="meeting.started",
+        target_type="meeting",
+        target_id=meeting.id,
+        details={},
+    )
     await publish_meeting(session, team.id, meeting.id)
     return meeting
 
@@ -126,7 +137,17 @@ async def join_meeting(
         .on_conflict_do_nothing(index_elements=["meeting_id", "user_id"])
         .returning(MeetingAttendee.user_id)
     )
-    if inserted is not None:  # only a new attendee changes what other browsers show
+    if inserted is not None:  # a second join is a no-op: no event, no audit row
+        await audit.record(
+            session,
+            team_id=team_id,
+            actor=user,
+            at=now,
+            action="meeting.joined",
+            target_type="meeting",
+            target_id=meeting.id,
+            details={},
+        )
         await publish_meeting(session, team_id, meeting.id)
     return meeting
 
@@ -150,9 +171,20 @@ async def advance_meeting(
     index = SECTIONS.index(meeting.current_section)
     if index == len(SECTIONS) - 1:
         raise Conflict("Conclude is the last section; end the meeting instead")
+    previous_section = meeting.current_section
     meeting.current_section = SECTIONS[index + 1]
     meeting.section_started_at = now
     await session.flush()
+    await audit.record(
+        session,
+        team_id=team_id,
+        actor=user,
+        at=now,
+        action="meeting.advanced",
+        target_type="meeting",
+        target_id=meeting.id,
+        details={"from": previous_section, "to": meeting.current_section},
+    )
     await publish_meeting(session, team_id, meeting.id)
     return meeting
 
@@ -178,6 +210,11 @@ async def rate_meeting(
         raise Forbidden("Join the meeting to rate it")
     if meeting.current_section != "conclude":
         raise Conflict("Ratings open in Conclude")
+    previous = await session.scalar(
+        select(MeetingRating.rating).where(
+            MeetingRating.meeting_id == meeting.id, MeetingRating.user_id == user.id
+        )
+    )
     upsert = pg_insert(MeetingRating).values(
         meeting_id=meeting.id, user_id=user.id, rating=rating, rated_at=now
     )
@@ -187,6 +224,17 @@ async def rate_meeting(
             set_={"rating": upsert.excluded.rating, "rated_at": upsert.excluded.rated_at},
         )
     )
+    if previous != rating:  # re-sending the same rating records nothing
+        await audit.record(
+            session,
+            team_id=team_id,
+            actor=user,
+            at=now,
+            action="meeting.rated",
+            target_type="meeting",
+            target_id=meeting.id,
+            details={"rating": rating, "previous": previous},
+        )
     await publish_meeting(session, team_id, meeting.id)
     return meeting
 
@@ -208,6 +256,22 @@ async def end_meeting(
     await session.flush()
     meeting.summary = await compute_summary(session, meeting)
     await session.flush()
+    facilitator = await session.get(User, meeting.facilitator_id)
+    assert facilitator is not None, "meetings always have a facilitator (FK)"
+    await audit.record(
+        session,
+        team_id=team_id,
+        actor=user,
+        at=now,
+        action="meeting.ended",
+        target_type="meeting",
+        target_id=meeting.id,
+        details={
+            "section": meeting.current_section,
+            "facilitator_id": facilitator.id,
+            "facilitator_name": facilitator.name,
+        },
+    )
     await publish_meeting(session, team_id, meeting.id)
     return meeting
 

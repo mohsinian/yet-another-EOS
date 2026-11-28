@@ -9,6 +9,11 @@ export function teamPath(teamId: string): string {
   return `/teams/${encodeURIComponent(teamId)}`;
 }
 
+/** URL of a team's Activity page (the audit trail, admins only). */
+export function activityPath(teamId: string): string {
+  return `${teamPath(teamId)}/activity`;
+}
+
 /** URL of one meeting: the live meeting while it runs, its summary once it has ended. */
 export function meetingPath(teamId: string, meetingId: string): string {
   return `${teamPath(teamId)}/meetings/${encodeURIComponent(meetingId)}`;

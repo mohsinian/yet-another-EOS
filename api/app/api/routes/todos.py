@@ -71,7 +71,9 @@ async def update_todo(
     session: SessionDep,
     clock: ClockDep,
 ) -> Todo:
-    todo = await todos_service.set_todo_done(session, access.team, todo_id, body.done, clock.now())
+    todo = await todos_service.set_todo_done(
+        session, access.team, access.user, todo_id, body.done, clock.now()
+    )
     await session.commit()
     return todo
 

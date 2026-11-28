@@ -98,12 +98,17 @@ export function useTeamEvents(teamId: string, options?: { enabled?: boolean }): 
           if (!resource) continue;
           void queryClient.invalidateQueries({ queryKey: queryKeys.resource(teamId, resource) });
         }
+        // Every recorded change is also an audit event. Cheap: only an open
+        // Activity page has this query.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.activity(teamId) });
       });
 
       source.addEventListener("meeting", (event) => {
         const message = parseMessage(meetingSchema, event.data);
         if (!message) return;
         storeMeeting(queryClient, teamId, message.meeting as MeetingState);
+        // Meeting changes are recorded too (started, joined, advanced, rated, ended).
+        void queryClient.invalidateQueries({ queryKey: queryKeys.activity(teamId) });
       });
 
       source.addEventListener("resync", (event) => {
