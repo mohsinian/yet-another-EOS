@@ -3,7 +3,7 @@
 Pure: no database, only the snapshots the events store.
 """
 
-from app.services.audit import describe
+from app.services.audit import describe, summary_of
 
 
 def score_details(**overrides):
@@ -142,3 +142,9 @@ def test_meeting_ended_early_names_the_section_and_the_facilitator():
     assert describe("meeting.ended", scorecard, actor_id="u3") == (
         "ended the meeting early, in Scorecard (Blake Brooks was facilitating)"
     )
+
+
+def test_summary_of_falls_back_to_the_action_for_an_unexpected_shape():
+    assert summary_of("meeting.advanced", {"to": "retro"}) == "meeting.advanced"
+    assert summary_of("score.set", {}) == "score.set"
+    assert summary_of("issue.solved", {"title": "Hiring"}) == 'solved "Hiring"'

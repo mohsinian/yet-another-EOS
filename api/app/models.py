@@ -280,7 +280,7 @@ class AuditEvent(Base):
     a trigger refuses UPDATE and DELETE, so history is never rewritten."""
 
     __tablename__ = "audit_events"
-    __table_args__ = (Index("ix_audit_events_team_id", "team_id", "id"),)
+    __table_args__ = (Index("ix_audit_events_team_id", "team_id", text("id DESC")),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     team_id: Mapped[str] = mapped_column(Text, ForeignKey("teams.id"))

@@ -75,10 +75,14 @@ def _facts(t: Todo) -> TodoFacts:
     return TodoFacts(id=t.id, due_date=t.due_date, done_at=t.done_at, created_at=t.created_at)
 
 
-async def todo_in_team(session: AsyncSession, team: Team, todo_id: str) -> Todo:
-    todo = (
-        await session.scalars(select(Todo).where(Todo.id == todo_id, Todo.team_id == team.id))
-    ).one_or_none()
+async def todo_in_team(
+    session: AsyncSession, team: Team, todo_id: str, *, lock: bool = False
+) -> Todo:
+    """The To-Do, if it belongs to this team. `lock` takes a row lock and re-reads the row."""
+    query = select(Todo).where(Todo.id == todo_id, Todo.team_id == team.id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    todo = (await session.scalars(query)).one_or_none()
     if todo is None:
         raise NotFound("To-Do not found")
     return todo
@@ -153,7 +157,9 @@ async def set_todo_done(
 ) -> TodoOut:
     """Mark done (keeping the original done time if it was already done) or undo."""
     ctx = await team_time_context(session, team, now)
-    todo = await todo_in_team(session, team, todo_id)
+    # Locked: two clicks at once are applied one after the other, so the second sees the first's
+    # result (keeps the first done time, and records no second audit event).
+    todo = await todo_in_team(session, team, todo_id, lock=True)
     was_done = todo.done_at is not None
     if done:
         if todo.done_at is None:

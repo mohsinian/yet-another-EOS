@@ -6,9 +6,11 @@ trail as u1 (Avery Admin). All events land in the team the change was made in.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import httpx
+from sqlalchemy import text
 
 from tests.helpers import assert_error
 
@@ -447,3 +449,60 @@ async def test_limit_and_before_are_validated(client_as):
     assert_error(await admin.get(f"{TEAM}/audit?limit=0"), 422, "validation_error")
     assert_error(await admin.get(f"{TEAM}/audit?limit=201"), 422, "validation_error")
     assert (await admin.get(f"{TEAM}/audit?limit=200")).status_code == 200
+
+
+# ------------------------------------------------------------- simultaneous changes
+
+
+async def test_two_simultaneous_done_clicks_record_one_event_and_keep_one_done_time(client_as):
+    # The To-Do row is locked, so the second click sees the first one's result.
+    blake, casey, admin = await client_as("u2"), await client_as("u3"), await client_as("u1")
+    url = f"{TEAM}/todos/t12"
+    responses = await asyncio.gather(
+        blake.patch(url, json={"done": True}), casey.patch(url, json={"done": True})
+    )
+    assert [r.status_code for r in responses] == [200, 200]
+    assert len({r.json()["done_at"] for r in responses}) == 1
+    events = (await audit_page(admin))["events"]
+    assert [e["action"] for e in events] == ["todo.done"]
+
+
+async def test_simultaneous_saves_of_one_cell_each_name_the_value_they_replaced(client_as):
+    # m1, week of Nov 2 holds 8 in the seed. Two saves at once run one after the other, so
+    # one replaced 8 and the other replaced the first one's value.
+    blake, casey, admin = await client_as("u2"), await client_as("u3"), await client_as("u1")
+    url = f"{TEAM}/measurables/m1/scores/2026-11-02"
+    responses = await asyncio.gather(
+        blake.put(url, json={"value": 10}), casey.put(url, json={"value": 11})
+    )
+    assert [r.status_code for r in responses] == [200, 200]
+    events = (await audit_page(admin))["events"]
+    assert [e["action"] for e in events] == ["score.set", "score.set"]
+    older, newer = events[1]["details"], events[0]["details"]
+    assert older["previous"] == "8"
+    assert newer["previous"] == older["value"]
+
+
+async def test_simultaneous_clears_of_one_cell_record_one_event(client_as):
+    blake, casey, admin = await client_as("u2"), await client_as("u3"), await client_as("u1")
+    url = f"{TEAM}/measurables/m1/scores/2026-11-02"
+    responses = await asyncio.gather(
+        blake.put(url, json={"value": None}), casey.put(url, json={"value": None})
+    )
+    assert [r.status_code for r in responses] == [200, 200]
+    events = (await audit_page(admin))["events"]
+    assert [e["action"] for e in events] == ["score.cleared"]
+    assert events[0]["details"]["previous"] == "8"
+
+
+async def test_a_stored_event_of_an_unexpected_shape_does_not_break_the_page(client_as, session):
+    await session.execute(
+        text(
+            "INSERT INTO audit_events (team_id, actor_id, at, action, target_type, target_id,"
+            " details) VALUES ('team_lead', 'u2', '2026-11-11T15:00:00Z', 'meeting.advanced',"
+            " 'meeting', 'mt9', '{\"to\": \"retro\"}')"
+        )
+    )
+    await session.commit()
+    event = await single_event(await client_as("u1"))
+    assert event["summary"] == "meeting.advanced"

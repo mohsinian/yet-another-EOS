@@ -144,3 +144,12 @@ def describe(action: str, details: dict[str, Any], *, actor_id: str | None = Non
             summary += f" ({details['facilitator_name']} was facilitating)"
         return summary
     return action
+
+
+def summary_of(action: str, details: dict[str, Any], *, actor_id: str | None = None) -> str:
+    """`describe`, but never failing: rows are append-only and outlive code changes, so an
+    event whose stored shape no longer matches falls back to its bare action name."""
+    try:
+        return describe(action, details, actor_id=actor_id)
+    except (KeyError, TypeError, ValueError):
+        return action

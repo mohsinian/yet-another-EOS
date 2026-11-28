@@ -12,7 +12,7 @@ from app.models import AuditEvent, User
 from app.schemas.audit import AuditEventOut, AuditPage
 from app.schemas.common import UserRef
 from app.schemas.meta import ErrorResponse
-from app.services.audit import describe
+from app.services.audit import summary_of
 
 router = APIRouter(tags=["audit"])
 
@@ -57,7 +57,7 @@ async def list_audit_events(
             target_type=event.target_type,
             target_id=event.target_id,
             details=event.details,
-            summary=describe(event.action, event.details, actor_id=event.actor_id),
+            summary=summary_of(event.action, event.details, actor_id=event.actor_id),
         )
         for event, actor in rows
     ]

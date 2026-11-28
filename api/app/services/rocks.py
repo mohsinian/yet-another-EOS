@@ -98,6 +98,8 @@ async def make_issue_from_rock(
     ).one_or_none()
     if rock is None:
         raise NotFound("Rock not found")
+    if rock.quarter != ctx.current_quarter:
+        raise ValidationFailed("Only a Rock of the current quarter can become an Issue")
     facts = [
         MilestoneFacts(id=m.id, due_date=m.due_date, done=m.done)
         for m in await session.scalars(select(Milestone).where(Milestone.rock_id == rock.id))

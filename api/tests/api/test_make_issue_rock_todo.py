@@ -1,5 +1,7 @@
 """Make it an Issue: from an off-track Rock or an overdue To-Do, one Issue per source."""
 
+from datetime import UTC, datetime
+
 from sqlalchemy import text
 
 from tests.helpers import assert_error
@@ -56,6 +58,15 @@ async def test_only_off_track_rocks_can_become_issues(client_as):
     assert_error(on_track, 422, "validation_error")
     complete = await client.post(ROCK_URL.format(rock="r3"))
     assert_error(complete, 422, "validation_error")
+
+
+async def test_a_rock_from_an_earlier_quarter_cannot_become_an_issue(client_as, clock):
+    # At 2027-01-05 the page lists Q1 2027 Rocks; r2 (Q4 2026) is still computed off track.
+    clock.set(datetime(2027, 1, 5, 15, 0, tzinfo=UTC))
+    client = await client_as("u2")
+    response = await client.post("/api/teams/team_lead/rocks/r2/issue")
+    assert_error(response, 422, "validation_error")
+    assert "current quarter" in response.json()["error"]["message"]
 
 
 async def test_rock_issues_are_team_scoped_and_follow_the_roles(client_as):

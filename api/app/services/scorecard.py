@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.report import SCORECARD_WEEKS
 from app.domain.rules import measurable_status
 from app.domain.timeutil import weeks_ending
-from app.errors import NotFound, PreconditionFailed, ValidationFailed
+from app.errors import Conflict, NotFound, PreconditionFailed, ValidationFailed
 from app.models import Issue, Measurable, Score, Team, User
 from app.schemas.common import UserRef
 from app.schemas.issues import Issue as IssueOut
@@ -186,38 +186,41 @@ async def _save_last_write_wins(
     user: User,
     now: datetime,
 ) -> Decimal | None:
-    """No If-Match: the latest save wins. Upsert in one statement; null deletes the row.
+    """No If-Match: the latest save wins; null deletes the row.
 
-    Returns the score the cell held before the write (None when it was empty), so the
-    caller can tell a real change from a PUT that changed nothing.
+    Returns the value this write replaced (None when the cell was empty), read under the row
+    lock, so when two people save the same cell at once each audit event names the value it
+    really replaced, and only the request that really deleted a score reports one.
     """
-    previous = await session.scalar(
-        select(Score.value).where(Score.measurable_id == m.id, Score.week_start == week)
-    )
+    same_cell = (Score.measurable_id == m.id, Score.week_start == week)
     if value is None:
-        await session.execute(
-            delete(Score).where(Score.measurable_id == m.id, Score.week_start == week)
+        return await session.scalar(delete(Score).where(*same_cell).returning(Score.value))
+    for _ in range(2):
+        previous = await session.scalar(select(Score.value).where(*same_cell).with_for_update())
+        if previous is not None:
+            await session.execute(
+                update(Score)
+                .where(*same_cell)
+                .values(value=value, version=Score.version + 1, updated_at=now, updated_by=user.id)
+            )
+            return previous
+        inserted = await session.scalar(
+            pg_insert(Score)
+            .values(
+                measurable_id=m.id,
+                week_start=week,
+                value=value,
+                version=1,
+                updated_at=now,
+                updated_by=user.id,
+            )
+            .on_conflict_do_nothing(index_elements=[Score.measurable_id, Score.week_start])
+            .returning(Score.measurable_id)
         )
-        return previous
-    insert = pg_insert(Score).values(
-        measurable_id=m.id,
-        week_start=week,
-        value=value,
-        version=1,
-        updated_at=now,
-        updated_by=user.id,
-    )
-    upsert = insert.on_conflict_do_update(
-        index_elements=[Score.measurable_id, Score.week_start],
-        set_={
-            "value": insert.excluded.value,
-            "version": Score.version + 1,
-            "updated_at": insert.excluded.updated_at,
-            "updated_by": insert.excluded.updated_by,
-        },
-    )
-    await session.execute(upsert)
-    return previous
+        if inserted is not None:
+            return None
+        # Someone created the cell in between (their insert has committed): lock it, update it.
+    raise Conflict("This score was just changed by someone else; try again")
 
 
 async def _save_if_unchanged(
