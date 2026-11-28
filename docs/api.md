@@ -53,7 +53,7 @@ All team routes start with `/api/teams/{team_id}`.
 | `POST /measurables/{m}/scores/{week_start}/issue` | Make it an Issue: **201** created, **200** it already existed (same id), 422 if the cell isn't off track |
 | `POST /rocks/{rock_id}/issue` | Make it an Issue from an off-track Rock (201 / 200 / 422) |
 | `POST /todos/{todo_id}/issue` | Make it an Issue from an overdue To-Do (201 / 200 / 422) |
-| `GET /issues?status=open\|solved` | Open Issues in Issue order (priority 1→5, then oldest, no priority last), or solved newest first |
+| `GET /issues?status=open\|solved` | Open Issues in Issue order (priority 5 first down to 1, oldest first within a priority, no priority last), or solved newest first |
 | `POST /issues` | `{"title", "priority"?}`; the owner is the caller |
 | `PATCH /issues/{i}` | `{"priority": 1..5 \| null}`. Optional `If-Match` |
 | `POST /issues/{i}/solve` | `{"resolution_note"}` (required) |
