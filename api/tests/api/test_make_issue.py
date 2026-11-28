@@ -16,6 +16,7 @@ async def test_creates_an_issue_then_returns_the_same_one(client_as):
     assert issue["owner"] == {"id": "u2", "name": "Blake Brooks"}
     assert issue["priority"] is None
     assert issue["source"] == {
+        "kind": "scorecard",
         "measurable_id": "m1",
         "measurable_name": "New deals closed",
         "week_start": "2026-10-26",

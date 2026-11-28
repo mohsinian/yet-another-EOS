@@ -1,4 +1,4 @@
-"""To-Dos: the list, the weekly completion rate, and done/undo (spec 2a).
+"""To-Dos: the list, the weekly completion rate, done/undo, and Make it an Issue (spec 7a).
 
 Services here flush and publish; the route commits. The rules (overdue, completion) come from
 the domain module, never from this file.
@@ -17,14 +17,17 @@ from app.domain.rules import TODO_COMPLETION_TARGET, TodoFacts, is_overdue, todo
 from app.errors import Conflict, NotFound, ValidationFailed
 from app.models import Issue, Team, Todo, User
 from app.schemas.common import UserRef
+from app.schemas.issues import Issue as IssueOut
 from app.schemas.todos import Completion, IssueRef, TodoCompletion
 from app.schemas.todos import Todo as TodoOut
 from app.services.events import publish_invalidate
+from app.services.issues import issue_views, make_source_issue_once, source_issue_title
 from app.services.teams import team_time_context
 
 
 async def todo_views(session: AsyncSession, todos: Sequence[Todo], today: date) -> list[TodoOut]:
-    """To-Dos as the API shows them: owner names and source Issue titles, in two queries."""
+    """To-Dos as the API shows them: owner names, source Issue titles and the open Issue made
+    from each To-Do, with one query per kind of lookup, however many To-Dos there are."""
     if not todos:
         return []
     owner_ids = {t.owner_id for t in todos}
@@ -36,6 +39,14 @@ async def todo_views(session: AsyncSession, todos: Sequence[Todo], today: date) 
     if issue_ids:
         rows = await session.execute(select(Issue.id, Issue.title).where(Issue.id.in_(issue_ids)))
         issue_titles = {row.id: row.title for row in rows}
+    # The open Issue made from each To-Do, in one query for the whole list. The source FK
+    # pairs the Issue with the To-Do's team, so no team filter is needed here.
+    open_issues: dict[str, str] = {}
+    todo_ids = [t.id for t in todos]
+    for i in await session.scalars(
+        select(Issue).where(Issue.solved_at.is_(None), Issue.source_todo_id.in_(todo_ids))
+    ):
+        open_issues[i.source_todo_id] = i.id
 
     out: list[TodoOut] = []
     for t in todos:
@@ -53,6 +64,7 @@ async def todo_views(session: AsyncSession, todos: Sequence[Todo], today: date) 
                 created_at=t.created_at,
                 overdue=is_overdue(_facts(t), today),
                 source_issue=source,
+                open_issue_id=open_issues.get(t.id),
             )
         )
     return out
@@ -152,3 +164,28 @@ async def set_todo_done(
     await session.flush()
     await publish_invalidate(session, team.id, "todos")
     return (await todo_views(session, [todo], ctx.today))[0]
+
+
+async def make_issue_from_todo(
+    session: AsyncSession, team: Team, user: User, todo_id: str, now: datetime
+) -> tuple[IssueOut, bool]:
+    """Turn an overdue To-Do into an Issue titled "<To-Do>, overdue". Returns (issue, created)."""
+    ctx = await team_time_context(session, team, now)
+    todo = await todo_in_team(session, team, todo_id)
+    if not is_overdue(_facts(todo), ctx.today):
+        raise ValidationFailed("Only an overdue To-Do can become an Issue")
+
+    issue, created = await make_source_issue_once(
+        session,
+        team,
+        user,
+        title=source_issue_title(todo.title, ", overdue"),
+        now=now,
+        source_values={"source_todo_id": todo.id},
+        index_elements=[Issue.source_todo_id],
+        index_where="solved_at IS NULL AND source_todo_id IS NOT NULL",
+        source_criteria=(Issue.source_todo_id == todo.id,),
+    )
+    if created:
+        await publish_invalidate(session, team.id, "issues", "todos")
+    return (await issue_views(session, [issue]))[0], created

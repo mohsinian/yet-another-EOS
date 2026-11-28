@@ -43,6 +43,7 @@ async def test_source_is_filled_from_the_measurable(client_as):
     client = await client_as("u2")
     issues = {i["id"]: i for i in (await client.get("/api/teams/team_lead/issues")).json()}
     assert issues["i5"]["source"] == {
+        "kind": "scorecard",
         "measurable_id": "m1",
         "measurable_name": "New deals closed",
         "week_start": "2026-11-02",

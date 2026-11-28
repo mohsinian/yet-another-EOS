@@ -1,6 +1,6 @@
 "use client";
 
-import { FlagIcon } from "lucide-react";
+import { FlagIcon, ListTodoIcon, TargetIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -41,6 +41,14 @@ export function IssueRow({
 }: IssueRowProps) {
   const solvedAt = issue.solved_at;
   const isSolved = solvedAt !== null;
+  const source = issue.source;
+  /** The chip jumps back to the source: its section when it is on the other tab. */
+  const revealSource = () => {
+    if (!source) return;
+    if (source.kind === "rock") revealElement("rocks");
+    else if (source.kind === "todo") revealElement(`todo-${source.todo_id}`, "todos");
+    else revealElement("scorecard");
+  };
 
   return (
     <li
@@ -70,17 +78,23 @@ export function IssueRow({
               />
               <TooltipContent>{formatDateTime(issue.created_at, timezone)}</TooltipContent>
             </Tooltip>
-            {issue.source && (
+            {source && (
               <>
                 <span aria-hidden="true">·</span>
-                {/* Came from the Scorecard: the chip jumps back to that section. */}
+                {/* Came from a source: the chip jumps back to it (its section when on the other tab). */}
                 <Badge
                   variant="outline"
                   className="hover:bg-muted"
-                  render={<button type="button" onClick={() => revealElement("scorecard")} />}
+                  render={<button type="button" onClick={revealSource} />}
                 >
-                  <FlagIcon aria-hidden="true" />
-                  {issueSourceLabel(issue.source)}
+                  {source.kind === "rock" ? (
+                    <TargetIcon aria-hidden="true" />
+                  ) : source.kind === "todo" ? (
+                    <ListTodoIcon aria-hidden="true" />
+                  ) : (
+                    <FlagIcon aria-hidden="true" />
+                  )}
+                  {issueSourceLabel(source)}
                 </Badge>
               </>
             )}

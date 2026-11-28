@@ -104,7 +104,10 @@ class Score(Base):
 
 class Rock(Base):
     __tablename__ = "rocks"
-    __table_args__ = (Index("ix_rocks_team_quarter", "team_id", "quarter"),)
+    __table_args__ = (
+        UniqueConstraint("id", "team_id", name="uq_rocks_id_team"),
+        Index("ix_rocks_team_quarter", "team_id", "quarter"),
+    )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     team_id: Mapped[str] = mapped_column(Text, ForeignKey("teams.id"))
@@ -134,12 +137,37 @@ class Issue(Base):
             ["measurables.id", "measurables.team_id"],
             name="fk_issues_source_measurable",
         ),
+        ForeignKeyConstraint(
+            ["source_rock_id", "team_id"],
+            ["rocks.id", "rocks.team_id"],
+            name="fk_issues_source_rock",
+        ),
+        ForeignKeyConstraint(
+            ["source_todo_id", "team_id"],
+            ["todos.id", "todos.team_id"],
+            name="fk_issues_source_todo",
+            # todos.source_issue_id -> issues closes a cycle between the two tables;
+            # use_alter keeps SQLAlchemy's table sorting (used by the seed reset) warning-free.
+            use_alter=True,
+        ),
         Index(
             "uq_issues_open_measurable_week",
             "source_measurable_id",
             "source_week_start",
             unique=True,
             postgresql_where=text("solved_at IS NULL AND source_measurable_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_issues_open_rock",
+            "source_rock_id",
+            unique=True,
+            postgresql_where=text("solved_at IS NULL AND source_rock_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_issues_open_todo",
+            "source_todo_id",
+            unique=True,
+            postgresql_where=text("solved_at IS NULL AND source_todo_id IS NOT NULL"),
         ),
         Index("ix_issues_team_open", "team_id", postgresql_where=text("solved_at IS NULL")),
     )
@@ -156,12 +184,15 @@ class Issue(Base):
     resolution_note: Mapped[str | None] = mapped_column(Text)
     source_measurable_id: Mapped[str | None] = mapped_column(Text)
     source_week_start: Mapped[date | None] = mapped_column(Date)
+    source_rock_id: Mapped[str | None] = mapped_column(Text)
+    source_todo_id: Mapped[str | None] = mapped_column(Text)
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
 
 
 class Todo(Base):
     __tablename__ = "todos"
     __table_args__ = (
+        UniqueConstraint("id", "team_id", name="uq_todos_id_team"),
         ForeignKeyConstraint(
             ["source_issue_id", "team_id"],
             ["issues.id", "issues.team_id"],

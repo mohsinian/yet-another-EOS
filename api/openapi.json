@@ -1345,6 +1345,109 @@
         }
       }
     },
+    "/api/teams/{team_id}/todos/{todo_id}/issue": {
+      "post": {
+        "tags": [
+          "todos"
+        ],
+        "summary": "Make an Issue from an overdue To-Do (one open Issue per To-Do)",
+        "operationId": "makeIssueFromTodo",
+        "parameters": [
+          {
+            "name": "todo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Todo Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Issue already existed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new Issue was created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        }
+      }
+    },
     "/api/teams/{team_id}/rocks": {
       "get": {
         "tags": [
@@ -1419,6 +1522,109 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/teams/{team_id}/rocks/{rock_id}/issue": {
+      "post": {
+        "tags": [
+          "rocks"
+        ],
+        "summary": "Make an Issue from an off-track Rock (one open Issue per Rock)",
+        "operationId": "makeIssueFromRock",
+        "parameters": [
+          {
+            "name": "rock_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rock Id"
+            }
+          },
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Team Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Issue already existed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "A new Issue was created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           }
         }
       }
@@ -2568,12 +2774,31 @@
           "source": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/IssueSource"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ScorecardIssueSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RockIssueSource"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TodoIssueSource"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "rock": "#/components/schemas/RockIssueSource",
+                    "scorecard": "#/components/schemas/ScorecardIssueSource",
+                    "todo": "#/components/schemas/TodoIssueSource"
+                  }
+                }
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Source"
           },
           "version": {
             "type": "integer",
@@ -2656,31 +2881,6 @@
           "resolution_note"
         ],
         "title": "IssueSolve"
-      },
-      "IssueSource": {
-        "properties": {
-          "measurable_id": {
-            "type": "string",
-            "title": "Measurable Id"
-          },
-          "measurable_name": {
-            "type": "string",
-            "title": "Measurable Name"
-          },
-          "week_start": {
-            "type": "string",
-            "format": "date",
-            "title": "Week Start"
-          }
-        },
-        "type": "object",
-        "required": [
-          "measurable_id",
-          "measurable_name",
-          "week_start"
-        ],
-        "title": "IssueSource",
-        "description": "The Scorecard cell an Issue was made from."
       },
       "IssueUpdate": {
         "properties": {
@@ -3175,6 +3375,18 @@
             },
             "type": "array",
             "title": "Milestones"
+          },
+          "open_issue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Issue Id",
+            "description": "The unsolved Issue made from this Rock, if any"
           }
         },
         "type": "object",
@@ -3186,9 +3398,35 @@
           "set_status",
           "status",
           "progress_percent",
-          "milestones"
+          "milestones",
+          "open_issue_id"
         ],
         "title": "Rock"
+      },
+      "RockIssueSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "rock",
+            "title": "Kind"
+          },
+          "rock_id": {
+            "type": "string",
+            "title": "Rock Id"
+          },
+          "rock_title": {
+            "type": "string",
+            "title": "Rock Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "rock_id",
+          "rock_title"
+        ],
+        "title": "RockIssueSource",
+        "description": "The off-track Rock an Issue was made from."
       },
       "Role": {
         "type": "string",
@@ -3317,6 +3555,37 @@
           "measurables"
         ],
         "title": "Scorecard"
+      },
+      "ScorecardIssueSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "scorecard",
+            "title": "Kind"
+          },
+          "measurable_id": {
+            "type": "string",
+            "title": "Measurable Id"
+          },
+          "measurable_name": {
+            "type": "string",
+            "title": "Measurable Name"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "measurable_id",
+          "measurable_name",
+          "week_start"
+        ],
+        "title": "ScorecardIssueSource",
+        "description": "The Scorecard cell an Issue was made from."
       },
       "SummaryAttendee": {
         "properties": {
@@ -3638,6 +3907,18 @@
                 "type": "null"
               }
             ]
+          },
+          "open_issue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Issue Id",
+            "description": "The unsolved Issue made from this To-Do, if any"
           }
         },
         "type": "object",
@@ -3649,7 +3930,8 @@
           "done_at",
           "created_at",
           "overdue",
-          "source_issue"
+          "source_issue",
+          "open_issue_id"
         ],
         "title": "Todo"
       },
@@ -3704,6 +3986,31 @@
           "owner_id"
         ],
         "title": "TodoCreate"
+      },
+      "TodoIssueSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "todo",
+            "title": "Kind"
+          },
+          "todo_id": {
+            "type": "string",
+            "title": "Todo Id"
+          },
+          "todo_title": {
+            "type": "string",
+            "title": "Todo Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "todo_id",
+          "todo_title"
+        ],
+        "title": "TodoIssueSource",
+        "description": "The overdue To-Do an Issue was made from."
       },
       "TodoUpdate": {
         "properties": {
