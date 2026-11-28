@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.schemas.common import UserRef
 
@@ -24,6 +24,7 @@ class Todo(BaseModel):
     created_at: datetime
     overdue: bool
     source_issue: IssueRef | None
+    open_issue_id: str | None = Field(description="The unsolved Issue made from this To-Do, if any")
 
 
 class TodoCreate(BaseModel):

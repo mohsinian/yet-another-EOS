@@ -14,9 +14,9 @@ MONDAY = date(2026, 11, 9)
 
 ISSUE_SQL = """
     INSERT INTO issues (id, team_id, title, owner_id, priority, created_at,
-                        source_measurable_id, source_week_start)
+                        source_measurable_id, source_week_start, source_rock_id, source_todo_id)
     VALUES (:id, :team_id, :title, :owner_id, :priority, :created_at,
-            :source_measurable_id, :source_week_start)
+            :source_measurable_id, :source_week_start, :source_rock_id, :source_todo_id)
 """
 TODO_SQL = """
     INSERT INTO todos (id, team_id, title, owner_id, due_date, created_at, source_issue_id)
@@ -53,6 +53,8 @@ def issue(**overrides: Any) -> dict[str, Any]:
         "created_at": NOW,
         "source_measurable_id": None,
         "source_week_start": None,
+        "source_rock_id": None,
+        "source_todo_id": None,
     }
     params.update(overrides)
     return params
@@ -198,6 +200,55 @@ async def test_issue_source_measurable_belongs_to_the_same_team(session: AsyncSe
             source_week_start=date(2026, 11, 2),
         ),
     )
+
+
+async def test_an_issue_has_at_most_one_source(session: AsyncSession) -> None:
+    error = await rejected(
+        session,
+        ISSUE_SQL,
+        **issue(
+            source_measurable_id="m1", source_week_start=date(2026, 11, 2), source_rock_id="r2"
+        ),
+    )
+    assert "ck_issues_one_source" in str(error.orig)
+    error = await rejected(session, ISSUE_SQL, **issue(source_rock_id="r2", source_todo_id="t12"))
+    assert "ck_issues_one_source" in str(error.orig)
+
+
+async def test_one_open_issue_per_rock_and_per_todo(session: AsyncSession) -> None:
+    # An Issue made from the off-track Rock r2...
+    await accepted(session, ISSUE_SQL, **issue(source_rock_id="r2"))
+    # ...blocks a second unsolved one...
+    await rejected(session, ISSUE_SQL, **issue(id="i91", source_rock_id="r2"))
+    # ...until the first is solved (with a note, as the database requires).
+    await accepted(
+        session,
+        "UPDATE issues SET solved_at = :now, resolution_note = 'Done' WHERE id = 'i90'",
+        now=NOW,
+    )
+    await accepted(session, ISSUE_SQL, **issue(id="i91", source_rock_id="r2"))
+
+    # The same for the overdue To-Do t12.
+    await accepted(session, ISSUE_SQL, **issue(id="i92", source_todo_id="t12"))
+    await rejected(session, ISSUE_SQL, **issue(id="i93", source_todo_id="t12"))
+    await accepted(
+        session,
+        "UPDATE issues SET solved_at = :now, resolution_note = 'Done' WHERE id = 'i92'",
+        now=NOW,
+    )
+    await accepted(session, ISSUE_SQL, **issue(id="i93", source_todo_id="t12"))
+
+
+async def test_issue_source_rock_and_todo_belong_to_the_same_team(session: AsyncSession) -> None:
+    # r2 and t12 are team_lead rows; this issue belongs to team_sales.
+    error = await rejected(
+        session, ISSUE_SQL, **issue(team_id="team_sales", owner_id="u6", source_rock_id="r2")
+    )
+    assert "fk_issues_source_rock" in str(error.orig)
+    error = await rejected(
+        session, ISSUE_SQL, **issue(team_id="team_sales", owner_id="u6", source_todo_id="t12")
+    )
+    assert "fk_issues_source_todo" in str(error.orig)
 
 
 async def test_between_goal_has_min_at_most_max(session: AsyncSession) -> None:

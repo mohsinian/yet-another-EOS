@@ -8,20 +8,20 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.report import SCORECARD_WEEKS
 from app.domain.rules import measurable_status
 from app.domain.timeutil import weeks_ending
-from app.errors import Conflict, NotFound, PreconditionFailed, ValidationFailed
+from app.errors import NotFound, PreconditionFailed, ValidationFailed
 from app.models import Issue, Measurable, Score, Team, User
 from app.schemas.common import UserRef
 from app.schemas.issues import Issue as IssueOut
 from app.schemas.scorecard import Goal, MeasurableRow, Scorecard, ScoreCell
 from app.services.events import publish_invalidate
-from app.services.issues import issue_views, parse_if_match
+from app.services.issues import issue_views, make_source_issue_once, parse_if_match
 from app.services.report_data import goal_of
 from app.services.teams import team_time_context
 
@@ -295,54 +295,6 @@ def issue_title(measurable_name: str, week: date) -> str:
     return f"{measurable_name}, week of {MONTHS[week.month - 1]} {week.day}"
 
 
-async def _insert_source_issue(
-    session: AsyncSession,
-    team: Team,
-    user: User,
-    m: Measurable,
-    week: date,
-    title: str,
-    now: datetime,
-) -> str | None:
-    """Insert the Issue unless an unsolved one already exists for this cell.
-
-    Returns the new id, or None when the partial unique index rejected the insert.
-    """
-    stmt = (
-        pg_insert(Issue)
-        .values(
-            team_id=team.id,
-            title=title,
-            owner_id=user.id,
-            priority=None,
-            created_at=now,
-            source_measurable_id=m.id,
-            source_week_start=week,
-        )
-        .on_conflict_do_nothing(
-            index_elements=[Issue.source_measurable_id, Issue.source_week_start],
-            index_where=text("solved_at IS NULL AND source_measurable_id IS NOT NULL"),
-        )
-        .returning(Issue.id)
-    )
-    return await session.scalar(stmt)
-
-
-async def _open_source_issue(
-    session: AsyncSession, team: Team, m: Measurable, week: date
-) -> Issue | None:
-    return (
-        await session.scalars(
-            select(Issue).where(
-                Issue.team_id == team.id,
-                Issue.source_measurable_id == m.id,
-                Issue.source_week_start == week,
-                Issue.solved_at.is_(None),
-            )
-        )
-    ).one_or_none()
-
-
 async def make_issue_from_score(
     session: AsyncSession,
     team: Team,
@@ -351,15 +303,7 @@ async def make_issue_from_score(
     week_start: date,
     now: datetime,
 ) -> tuple[IssueOut, bool]:
-    """Turn an off-track Scorecard cell into an Issue. Returns (issue, created).
-
-    There is at most one unsolved Issue per Measurable and week, and the partial unique index
-    enforces it. The insert uses ON CONFLICT DO NOTHING on that index, so two clicks at once
-    cannot both create one: the loser gets no row back. It then reads the winner's Issue
-    (READ COMMITTED: a new statement sees rows committed by then) and returns it with 200.
-    If that Issue was solved in between, the insert is tried once more; a second conflict
-    is a 409. Only a real insert publishes an event, so the event is sent once.
-    """
+    """Turn an off-track Scorecard cell into an Issue (see make_source_issue_once)."""
     ctx = await team_time_context(session, team, now)
     m = await _measurable_in_team(session, team, measurable_id)
     _check_week(week_start, ctx.current_week, "Only the current or a past week can be an Issue")
@@ -369,16 +313,17 @@ async def make_issue_from_score(
     if measurable_status(goal_of(m), value, week_start, ctx.current_week) != "off_track":
         raise ValidationFailed("Only an off-track score can become an Issue")
 
-    title = issue_title(m.name, week_start)
-    new_id = await _insert_source_issue(session, team, user, m, week_start, title, now)
-    if new_id is None:
-        existing = await _open_source_issue(session, team, m, week_start)
-        if existing is not None:
-            return (await issue_views(session, [existing]))[0], False
-        new_id = await _insert_source_issue(session, team, user, m, week_start, title, now)
-        if new_id is None:
-            raise Conflict("This Issue was just changed by someone else; try again")
-
-    created = (await session.scalars(select(Issue).where(Issue.id == new_id))).one()
-    await publish_invalidate(session, team.id, "issues", "scorecard")
-    return (await issue_views(session, [created]))[0], True
+    issue, created = await make_source_issue_once(
+        session,
+        team,
+        user,
+        title=issue_title(m.name, week_start),
+        now=now,
+        source_values={"source_measurable_id": m.id, "source_week_start": week_start},
+        index_elements=[Issue.source_measurable_id, Issue.source_week_start],
+        index_where="solved_at IS NULL AND source_measurable_id IS NOT NULL",
+        source_criteria=(Issue.source_measurable_id == m.id, Issue.source_week_start == week_start),
+    )
+    if created:
+        await publish_invalidate(session, team.id, "issues", "scorecard")
+    return (await issue_views(session, [issue]))[0], created

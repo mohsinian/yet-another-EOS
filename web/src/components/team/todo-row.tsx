@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheckIcon, CircleIcon, TriangleAlertIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, FlagIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 import { revealElement } from "@/lib/change-highlight";
 import { formatDateTime, formatPlainDate } from "@/lib/format";
-import { useSetTodoDone } from "@/lib/queries/todos";
+import { useMakeIssueFromTodo, useSetTodoDone } from "@/lib/queries/todos";
 
 type Todo = components["schemas"]["Todo"];
 
@@ -27,9 +27,11 @@ type TodoRowProps = {
 export function TodoRow({ teamId, todo, canWrite, timezone }: TodoRowProps) {
   // A hook per row: the pending override has to be scoped to this To-Do.
   const setDone = useSetTodoDone(teamId);
+  const makeIssue = useMakeIssueFromTodo(teamId);
   const isOwnToggle = setDone.isPending && setDone.variables?.todoId === todo.id;
   const done = isOwnToggle ? (setDone.variables?.done ?? false) : todo.done_at !== null;
   const sourceIssue = todo.source_issue;
+  const openIssueId = todo.open_issue_id;
 
   function handleToggle(nextDone: boolean) {
     setDone.mutate(
@@ -50,6 +52,25 @@ export function TodoRow({ teamId, todo, canWrite, timezone }: TodoRowProps) {
         onError: (error) => {
           toast.error("Couldn't update the To-Do", { description: errorMessage(error) });
         },
+      },
+    );
+  }
+
+  function handleMakeIssue() {
+    makeIssue.mutate(
+      { todoId: todo.id },
+      {
+        onSuccess: (result) => {
+          toast.success(result.created ? "Issue created" : "Already an Issue", {
+            description: result.issue.title,
+            action: {
+              label: "View",
+              onClick: () => revealElement(`issue-${result.issue.id}`, "issues"),
+            },
+          });
+        },
+        onError: (mutationError) =>
+          toast.error("Couldn't make it an Issue", { description: errorMessage(mutationError) }),
       },
     );
   }
@@ -106,6 +127,47 @@ export function TodoRow({ teamId, todo, canWrite, timezone }: TodoRowProps) {
                 }
               >
                 ↳ {sourceIssue.title}
+              </Badge>
+            </>
+          )}
+          {openIssueId && (
+            <>
+              <span aria-hidden="true">·</span>
+              {/* Made into an Issue: the chip jumps to it (its section when it is on the other tab). */}
+              <Badge
+                variant="outline"
+                className="hover:bg-muted"
+                render={
+                  <button
+                    type="button"
+                    onClick={() => revealElement(`issue-${openIssueId}`, "issues")}
+                  />
+                }
+              >
+                <FlagIcon className="fill-current" aria-hidden="true" />
+                Issue open
+              </Badge>
+            </>
+          )}
+          {canWrite && !openIssueId && todo.overdue && todo.done_at === null && (
+            <>
+              <span aria-hidden="true">·</span>
+              <Badge
+                variant="outline"
+                className="hover:bg-muted"
+                render={
+                  <button
+                    type="button"
+                    disabled={makeIssue.isPending}
+                    onClick={handleMakeIssue}
+                  />
+                }
+              >
+                <span className="relative inline-flex" aria-hidden="true">
+                  <FlagIcon className="size-3" aria-hidden="true" />
+                  <PlusIcon className="absolute -right-1 -bottom-1 size-2.5" aria-hidden="true" />
+                </span>
+                Make it an Issue
               </Badge>
             </>
           )}

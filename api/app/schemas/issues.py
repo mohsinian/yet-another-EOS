@@ -1,21 +1,48 @@
-"""Issue I/O: the Issue shape, and the bodies for creating, prioritising and solving (spec 2a)."""
+"""Issue I/O: the Issue shape, and the bodies for creating, prioritising and solving (spec 2a).
+
+`IssueSource` is a discriminated union on `kind`: the Scorecard cell, Rock or To-Do an Issue
+was made from. `kind` has no default, so every variant says what it is, in the API responses
+and in the generated OpenAPI (and therefore in the web client's types).
+"""
 
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.schemas.common import UserRef
 
 
-class IssueSource(BaseModel):
+class ScorecardIssueSource(BaseModel):
     """The Scorecard cell an Issue was made from."""
 
+    kind: Literal["scorecard"]
     measurable_id: str
     measurable_name: str
     week_start: date
+
+
+class RockIssueSource(BaseModel):
+    """The off-track Rock an Issue was made from."""
+
+    kind: Literal["rock"]
+    rock_id: str
+    rock_title: str
+
+
+class TodoIssueSource(BaseModel):
+    """The overdue To-Do an Issue was made from."""
+
+    kind: Literal["todo"]
+    todo_id: str
+    todo_title: str
+
+
+IssueSource = Annotated[
+    ScorecardIssueSource | RockIssueSource | TodoIssueSource, Field(discriminator="kind")
+]
 
 
 class Issue(BaseModel):
