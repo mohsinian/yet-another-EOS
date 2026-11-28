@@ -30,8 +30,6 @@ type MeetingRailProps = {
  */
 export function MeetingRail({ team, meeting, receivedAt }: MeetingRailProps) {
   const isFacilitator = meeting.facilitator.id === team.viewer.id;
-  // An admin can end someone else's meeting too (say its facilitator has left), never advance it.
-  const isAdmin = team.viewer.role === "admin";
   const isConclude = meeting.section === "conclude";
   const advance = useAdvanceMeeting(team.id);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
@@ -152,9 +150,7 @@ export function MeetingRail({ team, meeting, receivedAt }: MeetingRailProps) {
             Facilitated by {meeting.facilitator.name}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {isAdmin
-              ? "Only the facilitator can move the meeting on. As an admin, you can end it."
-              : "Only the facilitator can move the meeting on."}
+            Only the facilitator can move the meeting on.
           </p>
         </div>
       )}
@@ -165,8 +161,7 @@ export function MeetingRail({ team, meeting, receivedAt }: MeetingRailProps) {
         facilitatorId={meeting.facilitator.id}
       />
 
-      {/* Ending early; the facilitator's primary button already ends it in Conclude. */}
-      {(isFacilitator ? !isConclude : isAdmin) && (
+      {isFacilitator && !isConclude && (
         <Button
           variant="ghost"
           size="sm"

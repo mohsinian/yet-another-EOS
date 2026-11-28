@@ -191,21 +191,6 @@ async def test_end_stops_the_meeting_and_nothing_changes_it_afterwards(client_as
     assert (await start_as(u2))["status"] == "active"
 
 
-async def test_an_admin_can_end_a_meeting_someone_else_facilitates(client_as):
-    # Otherwise a facilitator who walks away leaves the team unable to meet again.
-    u2, u1 = await client_as("u2"), await client_as("u1")
-    meeting = await start_as(u2)
-    base = f"{TEAM}/meetings/{meeting['id']}"
-
-    assert_error(await u1.post(f"{base}/advance"), 403, "forbidden")
-    ended = await u1.post(f"{base}/end")
-
-    assert ended.status_code == 200, ended.text
-    assert ended.json()["status"] == "ended"
-    assert ended.json()["facilitator"]["id"] == "u2"
-    assert (await start_as(u2))["status"] == "active"
-
-
 # ------------------------------------------------------------------------ summary
 
 

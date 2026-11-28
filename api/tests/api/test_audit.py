@@ -328,25 +328,28 @@ async def test_meeting_events(client_as):
     assert len((await audit_page(admin))["events"]) == 7
 
 
-async def test_a_meeting_ended_early_by_an_admin_names_the_facilitator(client_as):
+async def test_only_the_facilitator_ends_and_an_early_end_names_the_section(client_as):
     u2, admin = await client_as("u2"), await client_as("u1")
     started = await u2.post(f"{TEAM}/meetings")
     base = f"{TEAM}/meetings/{started.json()['id']}"
-    await u2.post(f"{base}/advance")  # still in ids when the admin ends it
+    await u2.post(f"{base}/advance")  # now in IDS
 
-    ended = await admin.post(f"{base}/end")
+    # The brief: only the facilitator ends it, admins included; a refused end records nothing.
+    assert_error(await admin.post(f"{base}/end"), 403, "forbidden")
+    actions = [e["action"] for e in (await audit_page(admin))["events"]]
+    assert actions == ["meeting.advanced", "meeting.started"]
+
+    ended = await u2.post(f"{base}/end")
     assert ended.status_code == 200, ended.text
-    page = await audit_page(admin)
-    assert page["next_before"] is None
-    event = page["events"][0]  # newest of three: ended, advanced, started
+    event = (await audit_page(admin))["events"][0]
     assert event["action"] == "meeting.ended"
-    assert event["actor"] == {"id": "u1", "name": "Avery Admin"}
+    assert event["actor"] == BLAKE
     assert event["details"] == {
         "section": "ids",
         "facilitator_id": "u2",
         "facilitator_name": "Blake Brooks",
     }
-    assert event["summary"] == "ended the meeting early, in IDS (Blake Brooks was facilitating)"
+    assert event["summary"] == "ended the meeting early, in IDS"
 
 
 async def test_refused_and_unchanged_writes_record_nothing(client_as):

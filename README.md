@@ -15,7 +15,7 @@ Open <http://localhost:8080> and pick a user (no passwords: the brief allows a s
 |---|---|
 | Facilitate a meeting (Leadership) | **Blake Brooks** (Team Member, also on Sales) |
 | Join from a second browser (use a private window) | **Casey Cho** (Team Member) |
-| Admin: every team, can end any meeting, sees the Activity log | **Avery Admin** |
+| Admin: every team, sees the Activity log | **Avery Admin** |
 | Read-only | **Ellis Evans** (Observer) |
 
 - **Another date:** `APP_NOW=2026-11-18T15:00:00Z docker compose up`. The app's clock starts at `APP_NOW` (default `2026-11-11T15:00:00Z`) and ticks in real time; `APP_CLOCK=fixed` freezes it. Both can also go in `.env` (see `.env.example`).
@@ -55,6 +55,7 @@ Without make: `docker compose run --rm -T -e APP_NOW=… api python -m app.cli r
 - Sign-in is the seeded user switcher. `SESSION_SECRET` has a development default (set your own in `.env`), and sessions can't be revoked before they expire (7 days); an open live stream isn't re-checked after it starts.
 - One Postgres serves both the data and the event fan-out (`LISTEN/NOTIFY`). That is right for this size; the design note [docs/scaling.md](docs/scaling.md) covers what would change for 1,000 companies.
 - The end-to-end test runs in Chromium only. The layout works on phones, but the Scorecard's pinned columns take much of a small screen.
+- Only the facilitator can end a meeting (as the brief says), and a team runs one meeting at a time, so a facilitator who leaves without ending it blocks the team's next meeting until they come back. The fix would be an admin override or a facilitator handoff.
 - Out of scope per the brief: editing teams, users, Measurables or Rocks; a meeting history page (an ended meeting's summary is at its own URL).
 
 ## How I used AI

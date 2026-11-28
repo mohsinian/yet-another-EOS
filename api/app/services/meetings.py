@@ -242,14 +242,9 @@ async def rate_meeting(
 async def end_meeting(
     session: AsyncSession, team_id: str, meeting_id: str, user: User, now: datetime
 ) -> Meeting:
-    """End the meeting and freeze its summary. The stored summary never changes afterwards.
-
-    The facilitator ends it; an admin can too, so a meeting whose facilitator has left can't
-    stay open for good (only one meeting per team can run).
-    """
+    """End the meeting and freeze its summary. The stored summary never changes afterwards."""
     meeting = await load_meeting(session, team_id, meeting_id, lock=True)
-    if user.role != "admin":
-        _require_facilitator(meeting, user, "Only the facilitator or an admin can end the meeting")
+    _require_facilitator(meeting, user, "Only the facilitator can end the meeting")
     if meeting.ended_at is not None:
         raise Conflict("The meeting has already ended")
     meeting.ended_at = now

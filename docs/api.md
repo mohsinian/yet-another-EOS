@@ -37,8 +37,7 @@ Roles come from the seed: **Admin** (every team in the company), **Team Member**
 | Team reader (Admin, or member) | every `GET /api/teams/{team_id}/…`, the event stream, and `POST …/meetings/{id}/join` (Observers can attend) |
 | Team writer (reader, not Observer) | every other `POST`, `PUT`, `PATCH` |
 | Admin only | `GET …/audit` (the activity log) |
-| Facilitator only | `POST …/meetings/{id}/advance` |
-| Facilitator or Admin | `POST …/meetings/{id}/end` |
+| Facilitator only | `POST …/meetings/{id}/advance` and `…/end` |
 | Attendee who isn't an Observer | `PUT …/meetings/{id}/rating` (only in Conclude) |
 
 ## Endpoints
