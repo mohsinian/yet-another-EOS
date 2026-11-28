@@ -140,6 +140,9 @@ def describe(action: str, details: dict[str, Any], *, actor_id: str | None = Non
         section = details["section"]
         if section != "conclude":
             summary += f" early, in {SECTION_TITLES[section]}"
+        # Only for rows recorded while admins could end someone else's meeting (Phase 6;
+        # reverted in Phase 8, so the API now refuses it). Rows are append-only and outlive
+        # code changes, so older entries keep reading correctly.
         if actor_id is not None and actor_id != details["facilitator_id"]:
             summary += f" ({details['facilitator_name']} was facilitating)"
         return summary

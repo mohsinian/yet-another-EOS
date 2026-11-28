@@ -133,7 +133,13 @@ def test_meeting_ended_in_conclude_by_its_facilitator():
     assert describe("meeting.ended", details, actor_id="u2") == "ended the meeting"
 
 
-def test_meeting_ended_early_names_the_section_and_the_facilitator():
+def test_meeting_ended_early_names_the_section():
+    ids = {"section": "ids", "facilitator_id": "u2", "facilitator_name": "Blake Brooks"}
+    assert describe("meeting.ended", ids, actor_id="u2") == "ended the meeting early, in IDS"
+
+
+def test_an_older_row_ended_by_someone_else_names_the_facilitator():
+    # Only rows from before Phase 8, when an admin could end someone else's meeting.
     ids = {"section": "ids", "facilitator_id": "u2", "facilitator_name": "Blake Brooks"}
     assert describe("meeting.ended", ids, actor_id="u1") == (
         "ended the meeting early, in IDS (Blake Brooks was facilitating)"

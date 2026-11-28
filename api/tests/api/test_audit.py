@@ -341,7 +341,14 @@ async def test_only_the_facilitator_ends_and_an_early_end_names_the_section(clie
 
     ended = await u2.post(f"{base}/end")
     assert ended.status_code == 200, ended.text
-    event = (await audit_page(admin))["events"][0]
+    page = await audit_page(admin)
+    assert [e["action"] for e in page["events"]] == [
+        "meeting.ended",
+        "meeting.advanced",
+        "meeting.started",
+    ]
+    assert page["next_before"] is None
+    event = page["events"][0]
     assert event["action"] == "meeting.ended"
     assert event["actor"] == BLAKE
     assert event["details"] == {

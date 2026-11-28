@@ -20,7 +20,7 @@ Every error has one shape (`details` is added when there is more to say):
 | Status | `code` | When |
 |---|---|---|
 | 401 | `unauthenticated` | No valid session cookie |
-| 403 | `forbidden` | Not allowed: another team (non-admins get 403 whether or not the team exists), an Observer writing, a non-facilitator advancing, a write from another site |
+| 403 | `forbidden` | Not allowed: another team (non-admins get 403 whether or not the team exists), an Observer writing, a non-facilitator advancing or ending the meeting (admins included), a write from another site |
 | 404 | `not_found` | An id that isn't in this team |
 | 409 | `conflict` | The state changed: Issue already solved, a meeting already running (`details.meeting_id` names it), a section already advanced |
 | 412 | `precondition_failed` | `If-Match` is stale; `details.current` holds the current value |
