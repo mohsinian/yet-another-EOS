@@ -3,8 +3,10 @@
 You are the **orchestrator**. Your quota (Claude subscription) is spent on judgment:
 planning, decomposing, writing specs, reviewing diffs, deciding what merges.
 Bulk implementation goes to **GLM workers** (Z.ai GLM Coding Plan, flat rate) via
-`glm-worker` and `glm-fleet`. Default worker: Claude Code on Z.ai, model `glm-5.4`, with
-automatic fallback to `glm-5.3-flash` when 5.4 is overloaded. Workers never use your Claude login.
+`glm-worker` and `glm-fleet`. Default worker: Claude Code on Z.ai, model `glm-5.3-flash`.
+Workers never use your Claude login. (Model history: the project started with `glm-5.4` as the
+default and `glm-5.3-flash` as its automatic fallback from the beginning; it later switched to
+`glm-5.3-flash` only, because glm-5.4 over-thinks.)
 
 ## When to delegate
 
@@ -65,8 +67,9 @@ Run `hc --skill` once per session before using hc beyond these commands.
 
 ## Engines and models (env, rarely needed)
 
-- `GLM_WORKER_ENGINE=claude|pi|zcode` (default claude). `GLM_WORKER_MODEL=glm-5.4` (default),
-  `GLM_WORKER_FALLBACK_MODEL=glm-5.3-flash` (default). The worker's stderr says which model ran;
-  mention a fallback in your review.
+- `GLM_WORKER_ENGINE=claude|pi|zcode` (default claude). `GLM_WORKER_MODEL=glm-5.3-flash` (default).
+  Don't change the model: the user chose flash only (glm-5.4 over-thinks). The worker's stderr
+  says which model ran (`glm-worker: engine=… model=…`); check it reads glm-5.3-flash and flag
+  anything else in your review.
 - All engines draw from the same Coding Plan quota pool; prefer fewer, larger, well-specced
   runs (prompt caching) and off-peak hours for big fleets.

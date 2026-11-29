@@ -60,6 +60,6 @@ Without make: `docker compose run --rm -T -e APP_NOW=… api python -m app.cli r
 
 ## How I used AI
 - **Claude Code (Claude Opus) as the orchestrator:** turned the brief into [docs/PLAN.md](docs/PLAN.md) (phases, time traps, decisions), wrote a spec for each piece of work ([specs/](specs)), reviewed every diff, ran every test suite itself, debugged, and wrote the docs. It made the UI decisions, using [Emil Kowalski's design-engineering skills](.claude/skills).
-- **GLM workers** (Claude Code running GLM-5.3-flash) implemented most code from those specs, in parallel git worktrees (`glm-fleet`), and every result was reviewed and fixed before it merged: see the `fleet(...)` commits and their merges. The orchestrator rules are in [CLAUDE.md](CLAUDE.md).
+- **GLM workers** (Claude Code on Z.ai: GLM-5.4 at first, with GLM-5.3-flash as its automatic fallback from the start, then GLM-5.3-flash only) implemented most code from those specs, in parallel git worktrees (`glm-fleet`), and every result was reviewed and fixed before it merged: see the `fleet(...)` commits and their merges. The orchestrator rules are in [CLAUDE.md](CLAUDE.md).
 - **Checks:** Claude subagents ran a whole-repo code review and a security review in Phase 6 (six findings fixed, each with a test), and Playwright scripts drove up to three browsers at once to check live sync, latency and recovery after an API restart.
 - I reviewed each phase and approved its merge: `main` has one merge commit per phase.
