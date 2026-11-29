@@ -47,11 +47,12 @@ Evaluation weights to optimise for: data model/API 20, real-time/concurrency/rul
 Fixed by the brief (2.7): Next.js + TypeScript, shadcn/ui, Tailwind, FastAPI, Postgres with migrations, docker compose, and Playwright for E2E. Everything else below is a conventional pick inside that stack: ORM and driver, migration tool, server-state library, typed API client, forms, proxy. Each gets a one-line "why" in the README, so you can defend it on the call.
 - **API**: Python 3.12 (uv), FastAPI, SQLAlchemy 2 async + asyncpg, Alembic, Pydantic v2, pydantic-settings, itsdangerous (signed session cookie), tzdata. SSE uses Starlette's own `StreamingResponse` (no extra library; sse-starlette was dropped in Phase 2). Tests: pytest, pytest-asyncio, httpx. Lint: ruff.
 - **Web**: Next.js 16.4 (App Router, TS strict), React 19, Tailwind 4, shadcn/ui, TanStack Query 5, openapi-typescript + openapi-fetch (types generated from the API's OpenAPI), react-hook-form + zod 4, lucide-react. npm (not the Windows pnpm on PATH).
-- **E2E**: `@playwright/test` 1.65 in its own `e2e/` package, run in `mcr.microsoft.com/playwright:v1.65.1-noble`.
-- **Compose layout**: one compose project (`name: yet-another-eos`) with one container per concern: `db` (Postgres), `api` (FastAPI), `web` (Next.js), `edge` (Caddy). Each has its own image or Dockerfile, healthcheck and `depends_on: condition: service_healthy`, on one shared network, with a named volume for the db only. The test stack is a separate project (`yet-another-eos-test`) so tests never touch dev data.
+- **E2E**: `@playwright/test` 1.56.1 in its own `e2e/` package, run in `mcr.microsoft.com/playwright:v1.56.1-noble`.
+- **Compose layout**: one compose project (`name: yet-another-eos`) with one container per concern: `db` (Postgres), `api` (FastAPI), `web` (Next.js), `edge` (Caddy). Each has its own image or Dockerfile, healthcheck and `depends_on: condition: service_healthy`, on one shared network, with a named volume for the db only. The test stack is a separate project (`l10-test`, `compose.test.yaml`) so tests never touch dev data.
 - **Infra**: Postgres 16 (compose), Caddy as the single origin (`http://localhost:8080`: `/api/*` → api, rest → web). Caddy streams SSE without buffering. Local dev uses the WSL Postgres 14 + Next rewrites.
 
 ### 2.2 Repo layout
+The layout as planned. The final tree differs in small ways: loaders live in `services/report_data.py` (no `repo/` package), the rules report runs through `app/cli.py` (no `scripts/rules-report.sh`), and the E2E test is `e2e/tests/meeting.spec.ts`. Test counts in the dated status lines below are as of that date.
 ```
 README.md  DECISIONS.md  rules_report.json  compose.yaml  compose.test.yaml  Caddyfile  Makefile
 docs/  (PLAN.md, api.md, testing.md, artifacts/)      specs/  (worker specs = AI-usage evidence)
