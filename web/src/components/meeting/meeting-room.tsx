@@ -24,8 +24,6 @@ export type MeetingRoomProps = {
   meeting: MeetingState;
   /** When this browser received `meeting` (the query's `dataUpdatedAt`); feeds the timer. */
   receivedAt: number;
-  /** True while this browser's automatic join is in flight. */
-  isJoining: boolean;
   /** Set when the automatic join failed. */
   joinError: Error | null;
   onRetryJoin: () => void;

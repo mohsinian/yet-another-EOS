@@ -5,11 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { revealElement } from "@/lib/change-highlight";
-import {
-  formatDateTime,
-  formatInstantDate,
-  issueSourceLabel,
-} from "@/lib/format";
+import { formatDateTime, formatDateTimeLong, issueSourceLabel } from "@/lib/format";
 import type { components } from "@/lib/api/schema";
 import { PrioritySelect, priorityLabel } from "./priority-select";
 
@@ -71,12 +67,12 @@ export function IssueRow({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <span className="cursor-default">
-                    {formatInstantDate(issue.created_at, timezone)}
-                  </span>
+                  <time dateTime={issue.created_at} className="cursor-default">
+                    {formatDateTime(issue.created_at, timezone)}
+                  </time>
                 }
               />
-              <TooltipContent>{formatDateTime(issue.created_at, timezone)}</TooltipContent>
+              <TooltipContent>{formatDateTimeLong(issue.created_at, timezone)}</TooltipContent>
             </Tooltip>
             {source && (
               <>
