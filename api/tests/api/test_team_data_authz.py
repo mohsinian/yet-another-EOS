@@ -5,7 +5,9 @@ import pytest
 
 T = "/api/teams/team_lead"
 
-# (method, path, JSON body or None) for every endpoint in spec 2a, on Leadership ids.
+# (method, path, JSON body or None) for every team-data endpoint (spec 2a plus the bonus
+# Make it an Issue from a Rock or a To-Do), on Leadership ids. The admin-only audit log has
+# its own tests (test_audit.py).
 ENDPOINTS = [
     ("GET", f"{T}/scorecard", None),
     ("PUT", f"{T}/measurables/m1/scores/2026-10-26", {"value": 9}),
@@ -19,6 +21,8 @@ ENDPOINTS = [
     ("GET", f"{T}/todos/completion", None),
     ("PATCH", f"{T}/todos/t12", {"done": True}),
     ("GET", f"{T}/rocks", None),
+    ("POST", f"{T}/rocks/r2/issue", None),
+    ("POST", f"{T}/todos/t12/issue", None),
 ]
 WRITES = [e for e in ENDPOINTS if e[0] != "GET"]
 READS = [e for e in ENDPOINTS if e[0] == "GET"]
@@ -67,3 +71,11 @@ async def test_admin_outside_a_team_can_read_it_and_create_issues(client_as):
     assert scorecard.status_code == 200, scorecard.text
     created = await client.post("/api/teams/team_ops/issues", json={"title": "Admin check"})
     assert created.status_code == 201, created.text
+
+
+@pytest.mark.parametrize(("method", "path", "body"), WRITES)
+async def test_admin_can_make_every_change(client_as, method, path, body):
+    # Admins can do everything a Team Member can (u1 is the seeded admin).
+    client = await client_as("u1")
+    response = await call(client, method, path, body)
+    assert response.status_code in (200, 201), response.text

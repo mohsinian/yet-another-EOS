@@ -79,7 +79,6 @@ export default function MeetingPage() {
         team={team.data}
         meeting={meeting.data}
         receivedAt={meeting.dataUpdatedAt}
-        isJoining={join.isPending}
         joinError={join.error}
         onRetryJoin={() => join.mutate({ meetingId })}
       />

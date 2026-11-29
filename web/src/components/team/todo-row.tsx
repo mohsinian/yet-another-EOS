@@ -33,6 +33,10 @@ export function TodoRow({ teamId, todo, canWrite, timezone }: TodoRowProps) {
   const sourceIssue = todo.source_issue;
   const openIssueId = todo.open_issue_id;
 
+  function reportError(error: unknown) {
+    toast.error("Couldn't update the To-Do", { description: errorMessage(error) });
+  }
+
   function handleToggle(nextDone: boolean) {
     setDone.mutate(
       { todoId: todo.id, done: nextDone },
@@ -43,15 +47,14 @@ export function TodoRow({ teamId, todo, canWrite, timezone }: TodoRowProps) {
               description: todo.title,
               action: {
                 label: "Undo",
-                onClick: () => setDone.mutate({ todoId: todo.id, done: false }),
+                onClick: () =>
+                  setDone.mutate({ todoId: todo.id, done: false }, { onError: reportError }),
               },
             });
           }
           // Un-doing is silent.
         },
-        onError: (error) => {
-          toast.error("Couldn't update the To-Do", { description: errorMessage(error) });
-        },
+        onError: reportError,
       },
     );
   }
